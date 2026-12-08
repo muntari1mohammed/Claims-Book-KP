@@ -1,0 +1,12 @@
+{
+  "name": "claims-book-team",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo 'Static Claims-Book site ready for Netlify'"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.0"
+  }
+}
