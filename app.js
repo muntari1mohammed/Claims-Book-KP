@@ -52,6 +52,7 @@ async function view(name){currentView=name;$('#content').innerHTML='<div class="
  if(name==='ageing') return await ageingView();
  if(name==='audit') return await auditView();
  if(name==='adjudicationReport') return await adjudicationReportView();
+ if(name==='claimsSummary') return await claimsSummaryView();
  if(name==='settings') return await settingsView();
  if(name==='users') return await usersView();
  }catch(err){$('#content').innerHTML=`<div class="panel ${'err'+'or'}">${escapeHtml(err.message||'Unable to load records')}</div>`;}}
@@ -77,22 +78,22 @@ async function branchesView(){
 }
 async function customersView(){
  const cs=await getCustomers();
- const fields=`<label>Customer code<input name="code" required maxlength="40"></label><label>Customer name<input name="name" required></label><label>Category<input name="category" value="Corporate"></label><label>Contact person<input name="contact"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><label>Currency<select name="currency">${['GHS','USD','GBP','EUR','NGN','XOF'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Opening balance<input name="opening_balance" type="number" min="0" step="0.01" value="0"></label><label>Credit days<input name="credit_days" type="number" min="0" value="30"></label>`;
+ const fields=`<label>Customer code<input name="code" required maxlength="40"></label><label>Customer name<input name="name" required></label><label>Category<select name="category"><option>Corporate</option><option>Private Health Insurance</option><option>NHIS</option></select></label><label>Contact person<input name="contact"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><label>Currency<select name="currency">${['GHS','USD','GBP','EUR','NGN','XOF'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Opening balance<input name="opening_balance" type="number" min="0" step="0.01" value="0"></label><label>Credit days<input name="credit_days" type="number" min="0" value="30"></label>`;
  page('Customers','Every active staff member can view the full customer register — under Settings',`${formPanel('Add a customer',fields,'Save customer')}<div class="section-head"><h2>Customer register (${cs.length})</h2><input id="filter" class="search" placeholder="Search customers"></div><div id="customerTable">${customerTable(cs)}</div>`);
  $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.opening_balance=Number(f.opening_balance);f.credit_days=Number(f.credit_days);f.code=f.code.trim();f.name=f.name.trim();const msg=e.target.querySelector('.form-message');const {err}=await supabaseClient.from('customers').insert(f);if(err){message(msg,err.message,true);return;}await customersView();};
- $('#filter').oninput=e=>$('#customerTable').innerHTML=customerTable(cs.filter(x=>(x.name+' '+x.code+' '+(x.phone||'')).toLowerCase().includes(e.target.value.toLowerCase())));
+ $('#filter').oninput=e=>$('#customerTable').innerHTML=customerTable(cs.filter(x=>(x.name+' '+x.code+' '+(x.phone||'')+' '+(x.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
 }
-function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category)}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
+function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
 async function claimsView(){
- const [cs,br,{data:rows,err:clErr}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('*,customers(name,code,currency),branches(name)').order('submitted_at',{ascending:false})]);if(clErr)throw clErr;
- const fields=`<label>Branch / Unit producing claim<select name="branch_id" required><option value="">Select Branch / Unit</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Claim month<input name="claim_month" type="month" required></label><label>Claim reference<input name="reference" required></label><label>Submission date<input name="submitted_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select name="status"><option>Submitted</option><option>Under review</option><option>Approved</option><option>Part-approved</option><option>Rejected</option><option>Paid</option></select></label><label>Notes<input name="notes"></label>`;
+ const [cs,br,{data:rows, err:clErr}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('*,customers(name,code,currency,category),branches(name)').order('submitted_at',{ascending:false})]);if(clErr)throw clErr;
+ const fields=`<label>Branch / Unit producing claim<select name="branch_id" required><option value="">Select Branch / Unit</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency}) - ${escapeHtml(x.category||'Corporate')}</option>`).join('')}</select></label><label>Claim month<input name="claim_month" type="month" required></label><label>Claim reference<input name="reference" required></label><label>Submission date<input name="submitted_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select name="status"><option>Submitted</option><option>Under review</option><option>Approved</option><option>Part-approved</option><option>Rejected</option><option>Paid</option></select></label><label>Notes<input name="notes"></label>`;
  page('Claims register','Register and track claims against shared customer accounts',`${formPanel('Register a claim',fields,'Save claim')}<div class="section-head"><h2>Claims (${rows.length})</h2><input id="filter" class="search" placeholder="Search claims"></div><div id="claimTable">${claimTable(rows)}</div>`);
  $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}f.claim_month=f.claim_month+'-01';f.amount=Number(f.amount);f.created_by=currentUser.id;const {err}=await supabaseClient.from('claims').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await claimsView();};
- $('#filter').oninput=e=>$('#claimTable').innerHTML=claimTable(rows.filter(x=>(x.reference+' '+x.customers?.name+' '+x.branches?.name+' '+x.status).toLowerCase().includes(e.target.value.toLowerCase())));
+ $('#filter').oninput=e=>$('#claimTable').innerHTML=claimTable(rows.filter(x=>(x.reference+' '+x.customers?.name+' '+x.branches?.name+' '+x.status+' '+(x.customers?.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
 }
-function claimTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Month</th><th>Customer</th><th>Reference</th><th>Submitted</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.reference)}</td><td>${escapeHtml(x.submitted_at)}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td>${escapeHtml(x.status)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No claims recorded</td></tr>'}</tbody></table></div>`;}
+function claimTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Month</th><th>Customer</th><th>Category</th><th>Reference</th><th>Submitted</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.customers?.category||'Corporate')}</td><td>${escapeHtml(x.reference)}</td><td>${escapeHtml(x.submitted_at)}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td>${escapeHtml(x.status)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">No claims recorded</td></tr>'}</tbody></table></div>`;}
 async function collectionsView(){
- const [cs,br,{data:rows,err:coErr}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('collections').select('*,customers(name,currency,code),branches(name)').order('received_at',{ascending:false})]);
+ const [cs,br,{data:rows, err:coErr}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('collections').select('*,customers(name,currency,code),branches(name)').order('received_at',{ascending:false})]);
  if(coErr) throw coErr;
  const fields=`<label>Branch / Unit<select name="branch_id" required><option value="">Select Branch / Unit</option><option value="ALL">🌐 All Branches / All Units</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Date received<input name="received_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Payment method<select name="method"><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CHEQUE">Cheque</option><option value="MOBILE_MONEY">Mobile money</option><option value="OTHER">Other</option></select></label><label>Payment reference<input name="reference"></label><label>Notes<input name="notes"></label>`;
  page('Collections & receipts','Record payments for one branch OR for all branches, and print a receipt',`${formPanel('Record a collection',fields,'Save collection & issue receipt')}<div class="section-head"><h2>Collections (${rows.length})</h2><input id="filter" class="search" placeholder="Search receipts"></div><div id="collectionTable">${collectionTable(rows)}</div><div id="receiptArea"></div>`);
@@ -139,9 +140,9 @@ function showReceipt(col){
   else { $('#content').insertAdjacentHTML('beforeend', html); }
 }
 async function reportsView(){
- const [cs,br,{data:claims,err:ce},{data:cols,err:co}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('customer_id,amount,status,branch_id'),supabaseClient.from('collections').select('customer_id,amount,branch_id')]);if(ce)throw ce;if(co)throw co;
+ const [cs,br,{data:claims, err:ce}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('customer_id,amount,status,branch_id'),supabaseClient.from('collections').select('customer_id,amount,branch_id')]);if(ce)throw ce;if(co)throw co;
  const rows=cs.map(c=>{const deb=(claims||[]).filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);const cred=(cols||[]).filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);return {...c,claims:deb,collections:cred,balance:Number(c.opening_balance)+deb-cred};});
- page('Receivables report','Balances are calculated per customer in that customer’s currency — under Reports',`<div class="panel"><h2>Customer balances</h2><p class="muted">Opening + Claims - Collections. Branches: ${br.map(b=>escapeHtml(b.name)).join(', ')}</p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Currency</th><th>Opening</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td><td>${fmtMoney(x.claims,x.currency)}</td><td>${fmtMoney(x.collections,x.currency)}</td><td><b>${fmtMoney(x.balance,x.currency)}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No customer balances</td></tr>'}</tbody></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`);
+ page('Receivables report','Balances are calculated per customer in that customer’s currency — under Reports',`<div class="panel"><h2>Customer balances</h2><p class="muted">Opening + Claims - Collections. Branches: ${br.map(b=>escapeHtml(b.name)).join(', ')}</p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Category</th><th>Currency</th><th>Opening</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td><td>${fmtMoney(x.claims,x.currency)}</td><td>${fmtMoney(x.collections,x.currency)}</td><td><b>${fmtMoney(x.balance,x.currency)}</b></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customer balances</td></tr>'}</tbody></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`);
 }
 async function statementView(){
  const [cs,br]=await Promise.all([getCustomers(),getBranches()]);
@@ -150,7 +151,7 @@ async function statementView(){
  const fromDefault=firstDay.toISOString().slice(0,10);
  const companyName = localStorage.getItem('cb_company_name')||'NEW CRYSTAL HEALTH SERVICES LTD.';
  const companyLogo = localStorage.getItem('cb_company_logo')||'';
- page('Statement of Account','Generate a printable Statement of Account for a customer — under Reports',`<div class="panel"><h2>Generate Statement</h2><form id="stmtForm"><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Branch<select name="branch_id"><option value="">All Branches</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>From Date<input name="from" type="date" value="${fromDefault}" required></label><label>To Date<input name="to" type="date" value="${today}" required></label><button>Generate Statement</button></form></div><div id="stmtResult"></div>`);
+ page('Statement of Account','Generate a printable Statement of Account for a customer — under Reports',`<div class="panel"><h2>Generate Statement</h2><form id="stmtForm"><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency}) - ${escapeHtml(x.category||'Corporate')}</option>`).join('')}</select></label><label>Branch<select name="branch_id"><option value="">All Branches</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>From Date<input name="from" type="date" value="${fromDefault}" required></label><label>To Date<input name="to" type="date" value="${today}" required></label><button>Generate Statement</button></form></div><div id="stmtResult"></div>`);
  $('#stmtForm').onsubmit=async e=>{
    e.preventDefault();
    const f=Object.fromEntries(new FormData(e.target));
@@ -160,7 +161,7 @@ async function statementView(){
    let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
    let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
    if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
-   const [{data:allClaims},{data:allCols}] = await Promise.all([qClaims,qCols]);
+   const [{data:allClaims},[STRIPPED] = await Promise.all([qClaims,qCols]);
    const from=f.from, to=f.to;
    const beforeClaims=(allClaims||[]).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
    const beforeCols=(allCols||[]).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
@@ -172,10 +173,10 @@ async function statementView(){
    items.sort((a,b)=>a.date.localeCompare(b.date));
    let totalDebit=0,totalCredit=0;
    let rowsHtml=items.map(it=>{ running+=it.debit-it.credit; totalDebit+=it.debit; totalCredit+=it.credit; return `<tr><td>${escapeHtml(it.date)}</td><td>${escapeHtml(it.desc)}</td><td>${it.debit?fmtMoney(it.debit,cust.currency):'—'}</td><td>${it.credit?fmtMoney(it.credit,cust.currency):'—'}</td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr>`;}).join('');
-   $('#stmtResult').innerHTML=`<div class="panel" id="printArea"><div style="text-align:center">${companyLogo?`<img src="${companyLogo}" style="max-height:70px">`:''}<h2>${escapeHtml(companyName)}</h2><p class="muted">Statement of Account</p></div><div class="two-col"><div><p><b>Customer:</b> ${escapeHtml(cust.name)} (${escapeHtml(cust.code)})<br><b>Currency:</b> ${escapeHtml(cust.currency)}<br><b>Branch:</b> ${branch?escapeHtml(branch.name):'All Branches'}</p></div><div><p><b>Period:</b> ${from} to ${to}<br><b>Generated:</b> ${new Date().toLocaleDateString()}<br><b>By:</b> ${escapeHtml(profile.full_name)}</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Debit (Claims)</th><th>Credit (Collections)</th><th>Balance</th></tr></thead><tbody><tr><td>${from}</td><td>Opening Balance</td><td>—</td><td>—</td><td><b>${fmtMoney(opening,cust.currency)}</b></td></tr>${rowsHtml||'<tr><td colspan="5" class="empty">No transactions in this period</td></tr>'}<tr><td colspan="2"><b>TOTALS</b></td><td><b>${fmtMoney(totalDebit,cust.currency)}</b></td><td><b>${fmtMoney(totalCredit,cust.currency)}</b></td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr></tbody></table></div><p><b>Closing Balance: ${fmtMoney(running,cust.currency)}</b> — Amount outstanding as at ${to}</p><br><p class="muted">Prepared by: ____________________ &nbsp;&nbsp; Checked by: ____________________</p><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button> <button id="exportExcelBtn" style="margin-top:12px">📊 Export to Excel</button></div>`;
+   $('#stmtResult').innerHTML=`<div class="panel" id="printArea"><div style="text-align:center">${companyLogo?`<img src="${companyLogo}" style="max-height:70px">`:''}<h2>${escapeHtml(companyName)}</h2><p class="muted">Statement of Account</p></div><div class="two-col"><div><p><b>Customer:</b> ${escapeHtml(cust.name)} (${escapeHtml(cust.code)})<br><b>Category:</b> ${escapeHtml(cust.category||'Corporate')}<br><b>Currency:</b> ${escapeHtml(cust.currency)}<br><b>Branch:</b> ${branch?escapeHtml(branch.name):'All Branches'}</p></div><div><p><b>Period:</b> ${from} to ${to}<br><b>Generated:</b> ${new Date().toLocaleDateString()}<br><b>By:</b> ${escapeHtml(profile.full_name)}</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Debit (Claims)</th><th>Credit (Collections)</th><th>Balance</th></tr></thead><tbody><tr><td>${from}</td><td>Opening Balance</td><td>—</td><td>—</td><td><b>${fmtMoney(opening,cust.currency)}</b></td></tr>${rowsHtml||'<tr><td colspan="5" class="empty">No transactions in this period</td></tr>'}<tr><td colspan="2"><b>TOTALS</b></td><td><b>${fmtMoney(totalDebit,cust.currency)}</b></td><td><b>${fmtMoney(totalCredit,cust.currency)}</b></td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr></tbody></table></div><p><b>Closing Balance: ${fmtMoney(running,cust.currency)}</b> — Amount outstanding as at ${to}</p><br><p class="muted">Prepared by: ____________________ &nbsp;&nbsp; Checked by: ____________________</p><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button> <button id="exportExcelBtn" style="margin-top:12px">📊 Export to Excel</button></div>`;
    $('#exportExcelBtn').onclick=()=>{
      let csv = `${companyName}\nStatement of Account\n`;
-     csv += `Customer,${cust.name} (${cust.code})\nCurrency,${cust.currency}\nBranch,${branch?branch.name:'All Branches'}\nPeriod,${from} to ${to}\nGenerated,${new Date().toLocaleDateString()} by ${profile.full_name}\n\n`;
+     csv += `Customer,${cust.name} (${cust.code})\nCategory,${cust.category||'Corporate'}\nCurrency,${cust.currency}\nBranch,${branch?branch.name:'All Branches'}\nPeriod,${from} to ${to}\nGenerated,${new Date().toLocaleDateString()} by ${profile.full_name}\n\n`;
      csv += `Date,Description,Debit (Claims),Credit (Collections),Balance\n`;
      csv += `${from},Opening Balance,,,${opening.toFixed(2)}\n`;
      let run = opening;
@@ -197,7 +198,7 @@ async function statementView(){
  };
 }
 async function usersView(){
- const {data:users,err:uErr2} = await supabaseClient.from('profiles').select('id,full_name,role,active,created_at').order('created_at');if(uErr2)throw uErr2;
+ const {data:users, err:uErr2} = await supabaseClient.from('profiles').select('id,full_name,role,active,created_at').order('created_at');if(uErr2)throw uErr2;
  const fields=`<label>Staff name<input name="name" required minlength="2"></label><label>Email<input name="email" type="email" required></label><label>Temporary password<input name="password" type="password" required minlength="12"><span class="muted">At least 12 characters. Share securely and ask staff to change it after first sign-in.</span></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label>`;
  page('Staff accounts','Create individual sign-ins — under Settings',`${formPanel('Add a staff account',fields,'Create account')}<p class="muted">Note: Use Supabase Dashboard > Authentication to create staff (Way 1) - the button below needs backend configuration.</p><h2 class="section-head">Team members (${users.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Access</th></tr></thead><tbody>${users.map(u=>`<tr><td>${escapeHtml(u.full_name)}</td><td>${escapeHtml(u.role)}</td><td>${u.active?'Active':'Inactive'}</td><td>${u.id===currentUser.id?'Current account':`<button class="ghost toggle-user" data-id="${u.id}" data-active="${u.active}">${u.active?'Deactivate':'Activate'}</button>`}</td></tr>`).join('')}</tbody></table></div>`);
  $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data:{session:s}}=await supabaseClient.auth.getSession();const r=await fetch('/.netlify/functions/create-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${s.access_token}`},body:JSON.stringify(f)});const d=await r.json();if(!r.ok){message(e.target.querySelector('.form-message'),d.error||'Could not create user',true);return;}alert(`Account created for ${d.email}`);await usersView();};
@@ -268,7 +269,7 @@ async function ageingView(){
   });
   const totals=[0,0,0,0,0];
   rows.forEach(r=>{ r.buckets.forEach((b,i)=>totals[i]+=b); totals[4]+=r.total; });
-  page('Ageing Analysis','How long outstanding balances have been owed — under Reports',`<div class="panel"><h2>Receivables Ageing - by Claim Date</h2><p class="muted">0-30 days = Current, 31-60, 61-90, 90+ = Overdue. Collections applied to oldest claims first.</p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Currency</th><th>Current<br>0-30 days</th><th>31-60 days</th><th>61-90 days</th><th>90+ days</th><th>Total Outstanding</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.buckets[0],x.currency)}</td><td>${fmtMoney(x.buckets[1],x.currency)}</td><td>${fmtMoney(x.buckets[2],x.currency)}</td><td>${fmtMoney(x.buckets[3],x.currency)}</td><td><b>${fmtMoney(x.total,x.currency)}</b></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No data</td></tr>'}</tbody><tfoot><tr><td colspan="2"><b>TOTAL</b></td><td><b>${fmtMoney(totals[0],'GHS')}</b></td><td><b>${fmtMoney(totals[1],'GHS')}</b></td><td><b>${fmtMoney(totals[2],'GHS')}</b></td><td><b>${fmtMoney(totals[3],'GHS')}</b></td><td><b>${fmtMoney(totals[4],'GHS')}</b></td></tr></tfoot></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`);
+  page('Ageing Analysis','How long outstanding balances have been owed — under Reports',`<div class="panel"><h2>Receivables Ageing - by Claim Date</h2><p class="muted">0-30 days = Current, 31-60, 61-90, 90+ = Overdue. Collections applied to oldest claims first.</p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Category</th><th>Currency</th><th>Current<br>0-30 days</th><th>31-60 days</th><th>61-90 days</th><th>90+ days</th><th>Total Outstanding</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.buckets[0],x.currency)}</td><td>${fmtMoney(x.buckets[1],x.currency)}</td><td>${fmtMoney(x.buckets[2],x.currency)}</td><td>${fmtMoney(x.buckets[3],x.currency)}</td><td><b>${fmtMoney(x.total,x.currency)}</b></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No data</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>TOTAL</b></td><td><b>${fmtMoney(totals[0],'GHS')}</b></td><td><b>${fmtMoney(totals[1],'GHS')}</b></td><td><b>${fmtMoney(totals[2],'GHS')}</b></td><td><b>${fmtMoney(totals[3],'GHS')}</b></td><td><b>${fmtMoney(totals[4],'GHS')}</b></td></tr></tfoot></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`);
 }
 async function adjudicationView(){
   const [cs, br, {data:rows, err:adjErr}] = await Promise.all([getCustomers(), getBranches(), supabaseClient.from('adjudications').select('*,customers(name,currency),branches(name)').order('adjudicated_at',{ascending:false})]);
@@ -320,6 +321,121 @@ async function adjudicationReportView(){
       return true;
     });
     render(filtered, f.customer_id, f.branch_id, f.from, f.to);
+  };
+}
+async function claimsSummaryView(){
+  const [cs, br] = await Promise.all([getCustomers(), getBranches()]);
+  const {data:claims, err:clErr2} = await supabaseClient.from('claims').select('customer_id,branch_id,amount,claim_month,submitted_at,status').order('claim_month');
+  if(clErr2) throw clErr2;
+  const {data:cols} = await supabaseClient.from('collections').select('customer_id,branch_id,amount,received_at');
+  const {data:adjs} = await supabaseClient.from('adjudications').select('customer_id,branch_id,claimed_amount,rejected_amount,claim_month');
+  const catMap = {}; cs.forEach(c=>catMap[c.id]=c.category||'Corporate');
+  const months = [...new Set((claims||[]).map(x=>String(x.claim_month||'').slice(0,7)).filter(Boolean))].sort();
+  const firstMonth = months[0] || new Date().toISOString().slice(0,7);
+  const lastMonth = months[months.length-1] || new Date().toISOString().slice(0,7);
+  function render(mode, fromMonth, toMonth, custId, branchId, fCategory){
+    const fClaims = (claims||[]).filter(x=>{
+      const m = String(x.claim_month||'').slice(0,7);
+      if(m < fromMonth || m > toMonth) return false;
+      if(custId && x.customer_id!==custId) return false;
+      if(branchId && x.branch_id!==branchId) return false;
+      if(fCategory && (catMap[x.customer_id]||'Corporate')!==fCategory) return false;
+      return true;
+    });
+    const fCols = (cols||[]).filter(x=>{
+      const m = String(x.received_at||'').slice(0,7);
+      if(m < fromMonth || m > toMonth) return false;
+      if(custId && x.customer_id!==custId) return false;
+      if(branchId && x.branch_id!==branchId) return false;
+      if(fCategory && (catMap[x.customer_id]||'Corporate')!==fCategory) return false;
+      return true;
+    });
+    const fAdjs = (adjs||[]).filter(x=>{
+      const m = String(x.claim_month||'').slice(0,7);
+      if(m < fromMonth || m > toMonth) return false;
+      if(custId && x.customer_id!==custId) return false;
+      if(branchId && x.branch_id!==branchId) return false;
+      if(fCategory && (catMap[x.customer_id]||'Corporate')!==fCategory) return false;
+      return true;
+    });
+    const monthList = [];
+    let [y,m] = fromMonth.split('-').map(Number);
+    const [ey,em] = toMonth.split('-').map(Number);
+    while(y<ey || (y===ey && m<=em)){
+      monthList.push(`${y}-${String(m).padStart(2,'0')}`);
+      m++; if(m>12){m=1;y++;}
+    }
+    const perMonth = monthList.map(mo=>{
+      const c = fClaims.filter(x=>String(x.claim_month).slice(0,7)===mo);
+      const col = fCols.filter(x=>String(x.received_at).slice(0,7)===mo);
+      const adj = fAdjs.filter(x=>String(x.claim_month).slice(0,7)===mo);
+      return {month: mo, count: c.length, claimed: c.reduce((s,x)=>s+Number(x.amount),0), collected: col.reduce((s,x)=>s+Number(x.amount),0), rejected: adj.reduce((s,x)=>s+Number(x.rejected_amount),0), approved: adj.reduce((s,x)=>s+Number(x.claimed_amount)-Number(x.rejected_amount),0)};
+    });
+    const tot = perMonth.reduce((a,b)=>({count:a.count+b.count, claimed:a.claimed+b.claimed, collected:a.collected+b.collected, rejected:a.rejected+b.rejected, approved:a.approved+b.approved}), {count:0,claimed:0,collected:0,rejected:0,approved:0});
+    const cats = ['Corporate','Private Health Insurance','NHIS'];
+    const byCat = cats.map(cat=>{
+      const cClaims = fClaims.filter(x=>(catMap[x.customer_id]||'Corporate')===cat);
+      const cCols = fCols.filter(x=>(catMap[x.customer_id]||'Corporate')===cat);
+      const cAdjs = fAdjs.filter(x=>(catMap[x.customer_id]||'Corporate')===cat);
+      return {cat, count:cClaims.length, claimed:cClaims.reduce((s,x)=>s+Number(x.amount),0), collected:cCols.reduce((s,x)=>s+Number(x.amount),0), rejected:cAdjs.reduce((s,x)=>s+Number(x.rejected_amount),0)};
+    });
+    let breakdown = [];
+    if(mode==='customer'){
+      breakdown = cs.map(c=>{
+        const cClaims = fClaims.filter(x=>x.customer_id===c.id);
+        if(!cClaims.length) return null;
+        const cCols = fCols.filter(x=>x.customer_id===c.id);
+        const cAdjs = fAdjs.filter(x=>x.customer_id===c.id);
+        return {name:c.name, currency:c.currency, count:cClaims.length, claimed:cClaims.reduce((s,x)=>s+Number(x.amount),0), collected:cCols.reduce((s,x)=>s+Number(x.amount),0), rejected:cAdjs.reduce((s,x)=>s+Number(x.rejected_amount),0)};
+      }).filter(Boolean);
+    } else {
+      breakdown = br.map(b=>{
+        const bClaims = fClaims.filter(x=>x.branch_id===b.id);
+        if(!bClaims.length) return null;
+        const bCols = fCols.filter(x=>x.branch_id===b.id);
+        const bAdjs = fAdjs.filter(x=>x.branch_id===b.id);
+        return {name:b.name, currency:'GHS', count:bClaims.length, claimed:bClaims.reduce((s,x)=>s+Number(x.amount),0), collected:bCols.reduce((s,x)=>s+Number(x.amount),0), rejected:bAdjs.reduce((s,x)=>s+Number(x.rejected_amount),0)};
+      }).filter(Boolean);
+      const noBranch = fClaims.filter(x=>!x.branch_id);
+      if(noBranch.length){
+        breakdown.push({name:'🌐 All Branches', currency:'GHS', count:noBranch.length, claimed:noBranch.reduce((s,x)=>s+Number(x.amount),0), collected:fCols.filter(x=>!x.branch_id).reduce((s,x)=>s+Number(x.amount),0), rejected:fAdjs.filter(x=>!x.branch_id).reduce((s,x)=>s+Number(x.rejected_amount),0)});
+      }
+    }
+    $('#summaryResult').innerHTML = `
+    <div class="grid"><div class="card"><small>Total Claims</small><strong>${tot.count}</strong></div><div class="card"><small>Total Claimed</small><strong>${fmtMoney(tot.claimed,'GHS')}</strong></div><div class="card"><small>Total Collected</small><strong style="color:#15803d">${fmtMoney(tot.collected,'GHS')}</strong></div><div class="card"><small>Total Rejected</small><strong style="color:#b91c1c">${fmtMoney(tot.rejected,'GHS')}</strong></div></div>
+    <div class="panel"><h2>Arranged by Category — Corporate / Private Health Insurance / NHIS ${fCategory?`• Filter: ${escapeHtml(fCategory)}`:''}</h2><div class="table-wrap"><table><thead><tr><th>Category</th><th>No. of Claims</th><th>Claimed</th><th>Collected</th><th>Rejected</th><th>Outstanding</th></tr></thead><tbody>${byCat.map(r=>`<tr><td><b>${escapeHtml(r.cat)}</b></td><td>${r.count}</td><td>${fmtMoney(r.claimed,'GHS')}</td><td>${fmtMoney(r.collected,'GHS')}</td><td style="color:#b91c1c">${fmtMoney(r.rejected,'GHS')}</td><td><b>${fmtMoney(r.claimed - r.collected,'GHS')}</b></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel"><h2>Per Month — ${fromMonth} to ${toMonth}</h2><div class="table-wrap"><table><thead><tr><th>Month</th><th>No. of Claims</th><th>Claimed Amount</th><th>Collected</th><th>Rejected</th><th>Outstanding (Claimed - Collected)</th></tr></thead><tbody>${perMonth.map(r=>`<tr><td><b>${r.month}</b></td><td>${r.count}</td><td>${fmtMoney(r.claimed,'GHS')}</td><td>${fmtMoney(r.collected,'GHS')}</td><td style="color:#b91c1c">${fmtMoney(r.rejected,'GHS')}</td><td><b>${fmtMoney(r.claimed - r.collected,'GHS')}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No claims in this period</td></tr>'}</tbody><tfoot><tr><td><b>TOTAL</b></td><td><b>${tot.count}</b></td><td><b>${fmtMoney(tot.claimed,'GHS')}</b></td><td><b>${fmtMoney(tot.collected,'GHS')}</b></td><td><b>${fmtMoney(tot.rejected,'GHS')}</b></td><td><b>${fmtMoney(tot.claimed - tot.collected,'GHS')}</b></td></tr></tfoot></table></div></div>
+    <div class="panel"><h2>Breakdown by ${mode==='customer'?'Customer':'Branch / Unit'}</h2><div class="table-wrap"><table><thead><tr><th>${mode==='customer'?'Customer':'Branch / Unit'}</th><th>No. of Claims</th><th>Claimed</th><th>Collected</th><th>Rejected</th><th>Outstanding</th></tr></thead><tbody>${breakdown.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.count}</td><td>${fmtMoney(r.claimed,r.currency)}</td><td>${fmtMoney(r.collected,r.currency)}</td><td style="color:#b91c1c">${fmtMoney(r.rejected,r.currency)}</td><td><b>${fmtMoney(r.claimed - r.collected,r.currency)}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No data</td></tr>'}</tbody></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button> <button id="exportSummaryExcel" style="margin-top:12px">📊 Export to Excel</button></div>`;
+    $('#exportSummaryExcel').onclick=()=>{
+      let csv = `Claims Summary per Month\nPeriod,${fromMonth} to ${toMonth}\nBase,${mode==='customer'?'Customer Base':'Unit / Branch Base'}\nCategory Filter,${fCategory||'All Categories'}\n\n`;
+      csv += `Category,No of Claims,Claimed,Collected,Rejected,Outstanding\n`;
+      byCat.forEach(r=>{ csv += `"${r.cat}",${r.count},${r.claimed.toFixed(2)},${r.collected.toFixed(2)},${r.rejected.toFixed(2)},${(r.claimed-r.collected).toFixed(2)}\n`; });
+      csv += `\nMonth,No of Claims,Claimed,Collected,Rejected,Outstanding\n`;
+      perMonth.forEach(r=>{ csv += `${r.month},${r.count},${r.claimed.toFixed(2)},${r.collected.toFixed(2)},${r.rejected.toFixed(2)},${(r.claimed-r.collected).toFixed(2)}\n`; });
+      csv += `TOTAL,${tot.count},${tot.claimed.toFixed(2)},${tot.collected.toFixed(2)},${tot.rejected.toFixed(2)},${(tot.claimed-tot.collected).toFixed(2)}\n\n`;
+      csv += `Breakdown by ${mode==='customer'?'Customer':'Branch'}\nName,No of Claims,Claimed,Collected,Rejected,Outstanding\n`;
+      breakdown.forEach(r=>{ csv += `"${r.name}",${r.count},${r.claimed.toFixed(2)},${r.collected.toFixed(2)},${r.rejected.toFixed(2)},${(r.claimed-r.collected).toFixed(2)}\n`; });
+      const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=`Claims_Summary_${mode}_${fCategory||'All'}_${fromMonth}_to_${toMonth}.csv`; a.click(); URL.revokeObjectURL(url);
+    };
+  }
+  page('Claims Summary per Month','Summary by month — arranged by Corporate / Private Health Insurance / NHIS',`
+  <div class="panel"><h2>Filter</h2><form id="summaryForm">
+    <label>Report Base<select name="mode"><option value="customer">Customer Base</option><option value="branch">Unit / Branch Base</option></select></label>
+    <label>Category<select name="category"><option value="">All Categories</option><option>Corporate</option><option>Private Health Insurance</option><option>NHIS</option></select></label>
+    <label>Customer<select name="customer_id"><option value="">All Customers</option>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} - ${escapeHtml(x.category||'Corporate')}</option>`).join('')}</select></label>
+    <label>Branch / Unit<select name="branch_id"><option value="">All Branches</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label>
+    <label>From Month<input name="fromMonth" type="month" value="${firstMonth}" required></label>
+    <label>To Month<input name="toMonth" type="month" value="${lastMonth}" required></label>
+    <button>Generate Summary</button></form></div>
+  <div id="summaryResult"></div>`);
+  render('customer', firstMonth, lastMonth, '', '', '');
+  $('#summaryForm').onsubmit=e=>{
+    e.preventDefault();
+    const f=Object.fromEntries(new FormData(e.target));
+    if(f.fromMonth > f.toMonth){ alert('From Month cannot be after To Month'); return; }
+    render(f.mode, f.fromMonth, f.toMonth, f.customer_id, f.branch_id, f.category);
   };
 }
 init();
