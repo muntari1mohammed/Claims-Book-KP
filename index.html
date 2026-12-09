@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Claims-Book | Team Workspace</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  body{display:flex;flex-direction:column;min-height:100vh}
-  header{display:flex;align-items:center;gap:12px}
+  *{box-sizing:border-box}
+  body{display:flex;flex-direction:column;min-height:100vh;margin:0}
+  header{display:flex;align-items:center;gap:12px;padding:12px 16px}
+  #menuBtn{display:none;background:#0f2a4a;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-size:20px;cursor:pointer}
   #companyLogo{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;display:none}
   .layout{display:flex;flex:1;gap:0}
   .sidebar{width:240px;min-width:240px;background:#0f2a4a;color:#fff;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
@@ -16,15 +18,38 @@
   .sidebar button{background:transparent;border:0;color:#fff;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px;width:100%}
   .sidebar button:hover{background:rgba(255,255,255,.12)}
   .sidebar button.active{background:#fff;color:#0f2a4a;font-weight:700}
-  .main-area{flex:1;padding:16px;min-width:0}
+  .main-area{flex:1;padding:16px;min-width:0;overflow-x:hidden}
   .logo-box{width:100%;height:90px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
   .logo-box img{max-width:100%;max-height:100%;object-fit:contain}
   .logo-box span{color:#0f2a4a;font-weight:800;font-size:28px}
-  @media(max-width:768px){ .layout{flex-direction:column} .sidebar{width:100%;min-width:0;flex-direction:row;flex-wrap:wrap} .sidebar h4{width:100%} .sidebar button{width:auto} }
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* --- PHONE FIX - MUST BE LAST --- */
+  @media (max-width: 768px){
+    header{flex-wrap:nowrap !important;padding:10px !important;position:sticky !important;top:0 !important;z-index:100 !important;background:#fff !important}
+    #menuBtn{display:block !important}
+    .brand small{display:none}
+    .head-right span{display:none}
+    .layout{flex-direction:column !important}
+    .sidebar{display:none !important;width:100% !important;min-width:0 !important;padding:10px !important}
+    .sidebar.open{display:flex !important;flex-direction:column !important}
+    .sidebar h4{margin:10px 8px 4px !important}
+    .sidebar button{width:100% !important;font-size:15px !important;padding:12px !important}
+    .logo-box{height:60px !important}
+    .main-area{padding:10px !important;width:100% !important}
+    .grid{grid-template-columns:1fr 1fr !important}
+    .two-col{grid-template-columns:1fr !important}
+    .table-wrap table{min-width:620px !important}
+    form label, input, select{width:100% !important;font-size:16px !important}
+    button{font-size:15px !important}
+    #pageTitle{font-size:20px !important}
+    .panel{padding:12px !important}
+    .welcome{flex-direction:column !important;align-items:flex-start !important;gap:6px !important}
+  }
 </style>
 </head>
 <body>
 <header>
+  <button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
   <img id="companyLogo" alt="Company Logo">
   <div class="brand">
     <div class="mark">CB</div>
@@ -49,7 +74,7 @@
 
   <section id="workspace" hidden>
     <div class="layout">
-      <!-- LEFT SIDEBAR -->
+      <!-- LEFT SIDEBAR - DESKTOP / HIDDEN MENU ON PHONE -->
       <nav class="sidebar">
         <div class="logo-box"><img id="sidebarLogo" style="display:none"><span id="sidebarLogoText">CB</span></div>
         <h4>Main</h4>
@@ -58,12 +83,14 @@
         <h4>Operations</h4>
         <button data-view="claims">📝 Claims</button>
         <button data-view="collections">💰 Collections</button>
+        <button data-view="adjudication">⚖️ Adjudication</button>
 
         <h4>Reports</h4>
         <button data-view="reports">📊 Receivables Report</button>
         <button data-view="statement">🧾 Statement of Account</button>
         <button data-view="ageing">⏳ Ageing Analysis</button>
         <button data-view="audit">🔍 Audit Trail</button>
+        <button data-view="adjudicationReport">📋 Adjudication Report</button>
 
         <h4>Settings</h4>
         <button data-view="customers">👥 Customers</button>
@@ -85,5 +112,13 @@
 
 <footer>Shared workspace · Changes are saved centrally</footer>
 <script src="app.js"></script>
+<script>
+  // Auto-close sidebar on phone after tapping a menu item
+  document.querySelector('.sidebar').addEventListener('click', e=>{
+    if(window.innerWidth <= 768 && e.target.closest('[data-view]')){
+      document.querySelector('.sidebar').classList.remove('open');
+    }
+  });
+</script>
 </body>
 </html>
