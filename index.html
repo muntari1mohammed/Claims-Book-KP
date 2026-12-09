@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2a4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Claims-Book">
 <title>Claims-Book | Team Workspace</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -23,7 +29,6 @@
   .logo-box img{max-width:100%;max-height:100%;object-fit:contain}
   .logo-box span{color:#0f2a4a;font-weight:800;font-size:28px}
   .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  /* --- PHONE FIX - MUST BE LAST --- */
   @media (max-width: 768px){
     header{flex-wrap:nowrap !important;padding:10px !important;position:sticky !important;top:0 !important;z-index:100 !important;background:#fff !important}
     #menuBtn{display:block !important}
@@ -57,10 +62,8 @@
   </div>
   <div class="head-right" style="margin-left:auto"><span id="who"></span><button id="logout" class="ghost" hidden>Sign out</button></div>
 </header>
-
 <main>
   <section id="setup" class="panel narrow" hidden></section>
-
   <section id="login" class="panel narrow" hidden>
     <h1>Sign in</h1>
     <p>Use the staff account created by your administrator.</p>
@@ -71,34 +74,28 @@
       <p id="loginError" class="error"></p>
     </form>
   </section>
-
   <section id="workspace" hidden>
     <div class="layout">
-      <!-- LEFT SIDEBAR - DESKTOP / HIDDEN MENU ON PHONE -->
       <nav class="sidebar">
         <div class="logo-box"><img id="sidebarLogo" style="display:none"><span id="sidebarLogoText">CB</span></div>
         <h4>Main</h4>
         <button data-view="dashboard" class="active">🏠 Dashboard</button>
-
         <h4>Operations</h4>
         <button data-view="claims">📝 Claims</button>
         <button data-view="collections">💰 Collections</button>
         <button data-view="adjudication">⚖️ Adjudication</button>
-
         <h4>Reports</h4>
         <button data-view="reports">📊 Receivables Report</button>
         <button data-view="statement">🧾 Statement of Account</button>
         <button data-view="ageing">⏳ Ageing Analysis</button>
         <button data-view="audit">🔍 Audit Trail</button>
         <button data-view="adjudicationReport">📋 Adjudication Report</button>
-
         <h4>Settings</h4>
         <button data-view="customers">👥 Customers</button>
         <button data-view="branches">🏢 Branches / Units</button>
         <button data-view="users" id="usersNav" hidden>👤 Staff</button>
         <button data-view="settings">⚙️ Company Settings</button>
       </nav>
-
       <div class="main-area">
         <div class="welcome">
           <div><h1 id="pageTitle">Dashboard</h1><p id="pageSub">Shared company records</p></div>
@@ -109,11 +106,9 @@
     </div>
   </section>
 </main>
-
 <footer>Shared workspace · Changes are saved centrally</footer>
 <script src="app.js"></script>
 <script>
-  // Auto-close sidebar on phone after tapping a menu item
   document.querySelector('.sidebar').addEventListener('click', e=>{
     if(window.innerWidth <= 768 && e.target.closest('[data-view]')){
       document.querySelector('.sidebar').classList.remove('open');
