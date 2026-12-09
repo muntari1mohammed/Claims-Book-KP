@@ -94,16 +94,57 @@ async function claimsView(){
  $('#filter').oninput=e=>$('#claimTable').innerHTML=claimTable(rows.filter(x=>(x.reference+' '+x.customers?.name+' '+x.branches?.name+' '+x.status).toLowerCase().includes(e.target.value.toLowerCase())));
 }
 function claimTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Month</th><th>Customer</th><th>Reference</th><th>Submitted</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.reference)}</td><td>${escapeHtml(x.submitted_at)}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td>${escapeHtml(x.status)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No claims recorded</td></tr>'}</tbody></table></div>`;}
+// --- COLLECTIONS + RECEIPT + ALL BRANCHES ---
 async function collectionsView(){
- const [cs,br,{data:rows,error}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('collections').select('*,customers(name,currency),branches(name)').order('received_at',{ascending:false})]);if(error)throw error;
- const fields=`<label>Branch / Unit<select name="branch_id" required><option value="">Select Branch / Unit</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Date received<input name="received_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Payment method<select name="method"><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CHEQUE">Cheque</option><option value="MOBILE_MONEY">Mobile money</option><option value="OTHER">Other</option></select></label><label>Payment reference<input name="reference"></label><label>Notes<input name="notes"></label>`;
- page('Collections & receipts','Record payments and issue a sequential receipt number',`${formPanel('Record a collection',fields,'Save collection & issue receipt')}<div class="section-head"><h2>Collections (${rows.length})</h2><input id="filter" class="search" placeholder="Search receipts"></div><div id="collectionTable">${collectionTable(rows)}</div>`);
- $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}f.amount=Number(f.amount);f.created_by=currentUser.id;const {data,error}=await supabaseClient.from('collections').insert(f).select('receipt_no').single();if(error){message(e.target.querySelector('.form-message'),error.message,true);return;}alert(`Collection saved. Receipt: ${data.receipt_no}`);await collectionsView();};
- $('#filter').oninput=e=>$('#collectionTable').innerHTML=collectionTable(rows.filter(x=>(x.receipt_no+' '+x.reference+' '+x.customers?.name+' '+x.branches?.name).toLowerCase().includes(e.target.value.toLowerCase())));
+ const [cs,br,{data:rows,[STRIPPED] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('collections').select('*,customers(name,currency,code),branches(name)').order('received_at',{ascending:false})]);
+ if(error) throw error;
+ const fields=`<label>Branch / Unit<select name="branch_id" required><option value="">Select Branch / Unit</option><option value="ALL">🌐 All Branches / All Units</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Date received<input name="received_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Payment method<select name="method"><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CHEQUE">Cheque</option><option value="MOBILE_MONEY">Mobile money</option><option value="OTHER">Other</option></select></label><label>Payment reference<input name="reference"></label><label>Notes<input name="notes"></label>`;
+ page('Collections & receipts','Record payments for one branch OR for all branches, and print a receipt',`${formPanel('Record a collection',fields,'Save collection & issue receipt')}<div class="section-head"><h2>Collections (${rows.length})</h2><input id="filter" class="search" placeholder="Search receipts"></div><div id="collectionTable">${collectionTable(rows)}</div><div id="receiptArea"></div>`);
+ $('#content form').onsubmit=async e=>{
+   e.preventDefault();
+   const f=Object.fromEntries(new FormData(e.target));
+   if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}
+   if(f.branch_id==='ALL') f.branch_id=null;
+   f.amount=Number(f.amount);f.created_by=currentUser.id;
+   const {data,error}=await supabaseClient.from('collections').insert(f).select('*,customers(name,currency,code),branches(name)').single();
+   if(error){message(e.target.querySelector('.form-message'),error.message,true);return;}
+   await collectionsView();
+   showReceipt(data);
+ };
+ $('#filter').oninput=e=>$('#collectionTable').innerHTML=collectionTable(rows.filter(x=>(x.receipt_no+' '+x.reference+' '+x.customers?.name+' '+(x.branches?.name||'All Branches')).toLowerCase().includes(e.target.value.toLowerCase())));
+ // Print buttons - delegation so it works after search too
+ $('#collectionTable').addEventListener('click',e=>{
+   const b=e.target.closest('.print-receipt'); if(!b) return;
+   const row = rows.find(r=>r.id===b.dataset.id);
+   if(row) showReceipt(row);
+ });
 }
-function collectionTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Date</th><th>Receipt no.</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(x.received_at)}</td><td><b>${escapeHtml(x.receipt_no||'')}</b></td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.method.replace('_',' '))}</td><td>${escapeHtml(x.reference||'—')}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No collections recorded</td></tr>'}</tbody></table></div>`;}
+function collectionTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Date</th><th>Receipt no.</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th><th>Receipt</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'🌐 All Branches')}</td><td>${escapeHtml(x.received_at)}</td><td><b>${escapeHtml(x.receipt_no||'')}</b></td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.method.replace('_',' '))}</td><td>${escapeHtml(x.reference||'—')}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td><button class="ghost print-receipt" data-id="${x.id}">🧾 Print</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No collections recorded</td></tr>'}</tbody></table></div>`;}
+function showReceipt(col){
+  const companyName = localStorage.getItem('cb_company_name')||'NEW CRYSTAL HEALTH SERVICES LTD.';
+  const companyLogo = localStorage.getItem('cb_company_logo')||'';
+  const cust = col.customers || {};
+  const branchName = col.branches?.name || 'All Branches / All Units';
+  const html = `<div class="panel" id="printArea" style="border:2px dashed #0f2a4a;margin-top:16px">
+    <div style="text-align:center">${companyLogo?`<img src="${companyLogo}" style="max-height:70px">`:''}<h2>${escapeHtml(companyName)}</h2><p class="muted">OFFICIAL RECEIPT</p><hr></div>
+    <div class="two-col">
+      <div><p><b>Receipt No:</b> ${escapeHtml(col.receipt_no||'')}<br><b>Date:</b> ${escapeHtml(col.received_at)}<br><b>Branch:</b> ${escapeHtml(branchName)}</p></div>
+      <div><p><b>Received From:</b> ${escapeHtml(cust.name||'')}<br><b>Customer Code:</b> ${escapeHtml(cust.code||'')}<br><b>Currency:</b> ${escapeHtml(cust.currency||'GHS')}</p></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Description</th><th>Reference</th><th>Amount</th></tr></thead><tbody>
+      <tr><td>Payment received - ${escapeHtml((col.method||'').replace('_',' '))} ${col.notes?` - ${escapeHtml(col.notes)}`:''}</td><td>${escapeHtml(col.reference||'—')}</td><td><b>${fmtMoney(col.amount, cust.currency||'GHS')}</b></td></tr>
+    </tbody></table></div>
+    <p style="font-size:18px"><b>Amount Received: ${fmtMoney(col.amount, cust.currency||'GHS')}</b></p>
+    <p class="muted">Payment for: ${escapeHtml(branchName)} — This receipt covers ${branchName==='All Branches / All Units'?'ALL units/branches':'this branch only'}.</p>
+    <br><div style="display:flex;justify-content:space-between"><span>Received by: ${escapeHtml(profile.full_name)}<br>Signature: ____________________</span><span>Customer Signature: ____________________</span></div>
+    <br><button onclick="window.print()" style="margin-top:12px">🖨️ Print / Save as PDF</button> <button class="ghost" onclick="document.getElementById('receiptArea').innerHTML=''">Close Receipt</button>
+  </div>`;
+  const area = $('#receiptArea');
+  if(area){ area.innerHTML = html; area.scrollIntoView({behavior:'smooth'}); }
+  else { $('#content').insertAdjacentHTML('beforeend', html); }
+}
 async function reportsView(){
- const [cs,br,{data:claims,error:ce},{data:cols,error:co}] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('customer_id,amount,status,branch_id'),supabaseClient.from('collections').select('customer_id,amount,branch_id')]);if(ce)throw ce;if(co)throw co;
+ const [cs,br,{data:claims,[STRIPPED] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('customer_id,amount,status,branch_id'),supabaseClient.from('collections').select('customer_id,amount,branch_id')]);if(ce)throw ce;if(co)throw co;
  const rows=cs.map(c=>{const deb=(claims||[]).filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);const cred=(cols||[]).filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);return {...c,claims:deb,collections:cred,balance:Number(c.opening_balance)+deb-cred};});
  page('Receivables report','Balances are calculated per customer in that customer’s currency — under Reports',`<div class="panel"><h2>Customer balances</h2><p class="muted">Opening + Claims - Collections. Branches: ${br.map(b=>escapeHtml(b.name)).join(', ')}</p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Currency</th><th>Opening</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td><td>${fmtMoney(x.claims,x.currency)}</td><td>${fmtMoney(x.collections,x.currency)}</td><td><b>${fmtMoney(x.balance,x.currency)}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No customer balances</td></tr>'}</tbody></table></div><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`);
 }
@@ -124,23 +165,47 @@ async function statementView(){
    let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
    let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
    if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
-   const [{data:allClaims},{data:allCols}] = await Promise.all([qClaims,qCols]);
+   const [{data:allClaims},[STRIPPED] = await Promise.all([qClaims,qCols]);
    const from=f.from, to=f.to;
    const beforeClaims=(allClaims||[]).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
    const beforeCols=(allCols||[]).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
    let running=Number(cust.opening_balance)+beforeClaims-beforeCols;
    const opening=running;
    let items=[];
-   (allClaims||[]).filter(x=>x.submitted_at>=from && x.submitted_at<=to).forEach(x=>items.push({date:x.submitted_at,desc:`Claim - ${x.reference} (${x.branches?.name||'—'}) - ${x.status}`,debit:Number(x.amount),credit:0}));
-   (allCols||[]).filter(x=>x.received_at>=from && x.received_at<=to).forEach(x=>items.push({date:x.received_at,desc:`Collection - Receipt ${x.receipt_no||''} ${x.reference||''} (${x.branches?.name||'—'})`,debit:0,credit:Number(x.amount)}));
+   (allClaims||[]).filter(x=>x.submitted_at>=from && x.submitted_at<=to).forEach(x=>items.push({date:x.submitted_at,desc:`Claim - ${x.reference} (${x.branches?.name||'All Branches'}) - ${x.status}`,debit:Number(x.amount),credit:0}));
+   (allCols||[]).filter(x=>x.received_at>=from && x.received_at<=to).forEach(x=>items.push({date:x.received_at,desc:`Collection - Receipt ${x.receipt_no||''} ${x.reference||''} (${x.branches?.name||'All Branches'})`,debit:0,credit:Number(x.amount)}));
    items.sort((a,b)=>a.date.localeCompare(b.date));
    let totalDebit=0,totalCredit=0;
    let rowsHtml=items.map(it=>{ running+=it.debit-it.credit; totalDebit+=it.debit; totalCredit+=it.credit; return `<tr><td>${escapeHtml(it.date)}</td><td>${escapeHtml(it.desc)}</td><td>${it.debit?fmtMoney(it.debit,cust.currency):'—'}</td><td>${it.credit?fmtMoney(it.credit,cust.currency):'—'}</td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr>`;}).join('');
-   $('#stmtResult').innerHTML=`<div class="panel" id="printArea"><div style="text-align:center">${companyLogo?`<img src="${companyLogo}" style="max-height:70px">`:''}<h2>${escapeHtml(companyName)}</h2><p class="muted">Statement of Account</p></div><div class="two-col"><div><p><b>Customer:</b> ${escapeHtml(cust.name)} (${escapeHtml(cust.code)})<br><b>Currency:</b> ${escapeHtml(cust.currency)}<br><b>Branch:</b> ${branch?escapeHtml(branch.name):'All Branches'}</p></div><div><p><b>Period:</b> ${from} to ${to}<br><b>Generated:</b> ${new Date().toLocaleDateString()}<br><b>By:</b> ${escapeHtml(profile.full_name)}</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Debit (Claims)</th><th>Credit (Collections)</th><th>Balance</th></tr></thead><tbody><tr><td>${from}</td><td>Opening Balance</td><td>—</td><td>—</td><td><b>${fmtMoney(opening,cust.currency)}</b></td></tr>${rowsHtml||'<tr><td colspan="5" class="empty">No transactions in this period</td></tr>'}<tr><td colspan="2"><b>TOTALS</b></td><td><b>${fmtMoney(totalDebit,cust.currency)}</b></td><td><b>${fmtMoney(totalCredit,cust.currency)}</b></td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr></tbody></table></div><p><b>Closing Balance: ${fmtMoney(running,cust.currency)}</b> — Amount outstanding as at ${to}</p><br><p class="muted">Prepared by: ____________________ &nbsp;&nbsp; Checked by: ____________________</p><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button></div>`;
+     $('#stmtResult').innerHTML=`<div class="panel" id="printArea"><div style="text-align:center">${companyLogo?`<img src="${companyLogo}" style="max-height:70px">`:''}<h2>${escapeHtml(companyName)}</h2><p class="muted">Statement of Account</p></div><div class="two-col"><div><p><b>Customer:</b> ${escapeHtml(cust.name)} (${escapeHtml(cust.code)})<br><b>Currency:</b> ${escapeHtml(cust.currency)}<br><b>Branch:</b> ${branch?escapeHtml(branch.name):'All Branches'}</p></div><div><p><b>Period:</b> ${from} to ${to}<br><b>Generated:</b> ${new Date().toLocaleDateString()}<br><b>By:</b> ${escapeHtml(profile.full_name)}</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Debit (Claims)</th><th>Credit (Collections)</th><th>Balance</th></tr></thead><tbody><tr><td>${from}</td><td>Opening Balance</td><td>—</td><td>—</td><td><b>${fmtMoney(opening,cust.currency)}</b></td></tr>${rowsHtml||'<tr><td colspan="5" class="empty">No transactions in this period</td></tr>'}<tr><td colspan="2"><b>TOTALS</b></td><td><b>${fmtMoney(totalDebit,cust.currency)}</b></td><td><b>${fmtMoney(totalCredit,cust.currency)}</b></td><td><b>${fmtMoney(running,cust.currency)}</b></td></tr></tbody></table></div><p><b>Closing Balance: ${fmtMoney(running,cust.currency)}</b> — Amount outstanding as at ${to}</p><br><p class="muted">Prepared by: ____________________ &nbsp;&nbsp; Checked by: ____________________</p><button onclick="window.print()" style="margin-top:12px">Print / Save as PDF</button> <button id="exportExcelBtn" style="margin-top:12px">📊 Export to Excel</button></div>`;
+
+   // --- Export to Excel (CSV) ---
+   $('#exportExcelBtn').onclick=()=>{
+     let csv = `${companyName}\nStatement of Account\n`;
+     csv += `Customer,${cust.name} (${cust.code})\nCurrency,${cust.currency}\nBranch,${branch?branch.name:'All Branches'}\nPeriod,${from} to ${to}\nGenerated,${new Date().toLocaleDateString()} by ${profile.full_name}\n\n`;
+     csv += `Date,Description,Debit (Claims),Credit (Collections),Balance\n`;
+     csv += `${from},Opening Balance,,,${opening.toFixed(2)}\n`;
+     // Rebuild running balance for CSV
+     let run = opening;
+     items.forEach(it=>{
+       run += it.debit - it.credit;
+       const desc = `"${it.desc.replace(/"/g,'""')}"`;
+       csv += `${it.date},${desc},${it.debit?it.debit.toFixed(2):''},${it.credit?it.credit.toFixed(2):''},${run.toFixed(2)}\n`;
+     });
+     csv += `,,TOTALS,${totalDebit.toFixed(2)},${totalCredit.toFixed(2)},${running.toFixed(2)}\n`;
+     csv += `,,Closing Balance,,,${running.toFixed(2)}\n`;
+     const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+     const url = URL.createObjectURL(blob);
+     const a = document.createElement('a');
+     a.href=url;
+     a.download=`Statement_${cust.name.replace(/[^a-z0-9]/gi,'_')}_${from}_to_${to}.csv`;
+     a.click();
+     URL.revokeObjectURL(url);
+   };
  };
 }
 async function usersView(){
- const {data:users,error} = await supabaseClient.from('profiles').select('id,full_name,role,active,created_at').order('created_at');if(error)throw error;
+ const {data:users,[STRIPPED] = await supabaseClient.from('profiles').select('id,full_name,role,active,created_at').order('created_at');if(error)throw error;
  const fields=`<label>Staff name<input name="name" required minlength="2"></label><label>Email<input name="email" type="email" required></label><label>Temporary password<input name="password" type="password" required minlength="12"><span class="muted">At least 12 characters. Share securely and ask staff to change it after first sign-in.</span></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label>`;
  page('Staff accounts','Create individual sign-ins — under Settings',`${formPanel('Add a staff account',fields,'Create account')}<p class="muted">Note: Use Supabase Dashboard > Authentication to create staff (Way 1) - the button below needs backend configuration.</p><h2 class="section-head">Team members (${users.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Access</th></tr></thead><tbody>${users.map(u=>`<tr><td>${escapeHtml(u.full_name)}</td><td>${escapeHtml(u.role)}</td><td>${u.active?'Active':'Inactive'}</td><td>${u.id===currentUser.id?'Current account':`<button class="ghost toggle-user" data-id="${u.id}" data-active="${u.active}">${u.active?'Deactivate':'Activate'}</button>`}</td></tr>`).join('')}</tbody></table></div>`);
  $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data:{session:s}}=await supabaseClient.auth.getSession();const r=await fetch('/.netlify/functions/create-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${s.access_token}`},body:JSON.stringify(f)});const d=await r.json();if(!r.ok){message(e.target.querySelector('.form-message'),d.error||'Could not create user',true);return;}alert(`Account created for ${d.email}`);await usersView();};
