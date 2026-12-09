@@ -6,18 +6,34 @@
 <title>Claims-Book | Team Workspace</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;align-items:center;gap:12px}
+  #companyLogo{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;display:none}
+  .layout{display:flex;flex:1;gap:0}
+  .sidebar{width:240px;min-width:240px;background:#0f2a4a;color:#fff;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+  .sidebar h4{font-size:11px;letter-spacing:1px;text-transform:uppercase;opacity:.6;margin:16px 8px 6px}
+  .sidebar button{background:transparent;border:0;color:#fff;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px;width:100%}
+  .sidebar button:hover{background:rgba(255,255,255,.12)}
+  .sidebar button.active{background:#fff;color:#0f2a4a;font-weight:700}
+  .main-area{flex:1;padding:16px;min-width:0}
+  .logo-box{width:100%;height:90px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+  .logo-box img{max-width:100%;max-height:100%;object-fit:contain}
+  .logo-box span{color:#0f2a4a;font-weight:800;font-size:28px}
+  @media(max-width:768px){ .layout{flex-direction:column} .sidebar{width:100%;min-width:0;flex-direction:row;flex-wrap:wrap} .sidebar h4{width:100%} .sidebar button{width:auto} }
+</style>
 </head>
 <body>
 <header>
+  <img id="companyLogo" alt="Company Logo">
   <div class="brand">
     <div class="mark">CB</div>
     <div><b>Claims-Book</b><small>Claims & receivables workspace</small></div>
   </div>
-  <div class="head-right"><span id="who"></span><button id="logout" class="ghost" hidden>Sign out</button></div>
+  <div class="head-right" style="margin-left:auto"><span id="who"></span><button id="logout" class="ghost" hidden>Sign out</button></div>
 </header>
 
 <main>
-  <!-- SETUP REMOVED - URL & Key are now hardcoded in app.js -->
   <section id="setup" class="panel narrow" hidden></section>
 
   <section id="login" class="panel narrow" hidden>
@@ -32,22 +48,38 @@
   </section>
 
   <section id="workspace" hidden>
-    <div class="welcome">
-      <div><h1 id="pageTitle">Dashboard</h1><p id="pageSub">Shared company records</p></div>
-      <span id="rolePill" class="pill"></span>
+    <div class="layout">
+      <!-- LEFT SIDEBAR -->
+      <nav class="sidebar">
+        <div class="logo-box"><img id="sidebarLogo" style="display:none"><span id="sidebarLogoText">CB</span></div>
+        <h4>Main</h4>
+        <button data-view="dashboard" class="active">🏠 Dashboard</button>
+
+        <h4>Operations</h4>
+        <button data-view="claims">📝 Claims</button>
+        <button data-view="collections">💰 Collections</button>
+
+        <h4>Reports</h4>
+        <button data-view="reports">📊 Receivables Report</button>
+        <button data-view="statement">🧾 Statement of Account</button>
+        <button data-view="ageing">⏳ Ageing Analysis</button>
+        <button data-view="audit">🔍 Audit Trail</button>
+
+        <h4>Settings</h4>
+        <button data-view="customers">👥 Customers</button>
+        <button data-view="branches">🏢 Branches / Units</button>
+        <button data-view="users" id="usersNav" hidden>👤 Staff</button>
+        <button data-view="settings">⚙️ Company Settings</button>
+      </nav>
+
+      <div class="main-area">
+        <div class="welcome">
+          <div><h1 id="pageTitle">Dashboard</h1><p id="pageSub">Shared company records</p></div>
+          <span id="rolePill" class="pill"></span>
+        </div>
+        <div id="content"></div>
+      </div>
     </div>
-    <nav>
-      <button data-view="dashboard" class="active">Dashboard</button>
-      <button data-view="customers">Customers</button>
-      <button data-view="branches">Branches</button>
-      <button data-view="claims">Claims</button>
-      <button data-view="collections">Collections</button>
-      <button data-view="reports">Reports</button>
-      <button data-view="statement">Statement of Account</button>
-      <button data-view="users" id="usersNav" hidden>Staff</button>
-      <button data-view="audit" id="auditNav" hidden>Audit trail</button>
-    </nav>
-    <div id="content"></div>
   </section>
 </main>
 
