@@ -160,17 +160,16 @@ async function statementView(){
    const f=Object.fromEntries(new FormData(e.target));
    const cust=cs.find(c=>c.id===f.customer_id);
    const branch=br.find(b=>b.id===f.branch_id);
-   $('#stmtResult').innerHTML='<div class="panel">Generating...</div>';
-   let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
-   let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
-   if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
-   const stmtRes = await Promise.all([qClaims,qCols]);
-   const allClaims = stmtRes[0].data||[];
-   const allCols = stmtRes[1].data||[];
-   const from=f.from, to=f.to;
+$('#stmtResult').innerHTML='<div class="panel">Generating...</div>';
+let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
+let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
+if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
+const stmtRes = await Promise.all([qClaims,qCols]);
+const allClaims = stmtRes[0].data ? stmtRes[0].data : [];
+const allCols = stmtRes[1].data ? stmtRes[1].data : [];
    const beforeClaims=(allClaims||[]).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
-   const beforeCols=(allCols||[]).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
-   let running=Number(cust.opening_balance)+beforeClaims-beforeCols;
+const beforeClaims=(allClaims ? allClaims : []).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
+const beforeCols=(allCols ? allCols : []).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
    const opening=running;
    let items=[];
    (allClaims||[]).filter(x=>x.submitted_at>=from && x.submitted_at<=to).forEach(x=>items.push({date:x.submitted_at,desc:`Claim - ${x.reference} (${x.branches?.name||'All Branches'}) - ${x.status}`,debit:Number(x.amount),credit:0}));
