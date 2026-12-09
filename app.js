@@ -160,16 +160,17 @@ async function statementView(){
    const f=Object.fromEntries(new FormData(e.target));
    const cust=cs.find(c=>c.id===f.customer_id);
    const branch=br.find(b=>b.id===f.branch_id);
-$('#stmtResult').innerHTML='<div class="panel">Generating...</div>';
-let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
-let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
-if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
-const stmtRes = await Promise.all([qClaims,qCols]);
-const allClaims = stmtRes[0].data ? stmtRes[0].data : [];
-const allCols = stmtRes[1].data ? stmtRes[1].data : [];
-   const beforeClaims=(allClaims||[]).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
-const beforeClaims=(allClaims ? allClaims : []).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
-const beforeCols=(allCols ? allCols : []).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
+   $('#stmtResult').innerHTML='<div class="panel">Generating...</div>';
+   let qClaims=supabaseClient.from('claims').select('*,branches(name)').eq('customer_id',f.customer_id).order('submitted_at');
+   let qCols=supabaseClient.from('collections').select('*,branches(name)').eq('customer_id',f.customer_id).order('received_at');
+   if(f.branch_id){ qClaims=qClaims.eq('branch_id',f.branch_id); qCols=qCols.eq('branch_id',f.branch_id); }
+   const stmtRes = await Promise.all([qClaims,qCols]);
+   const allClaims = stmtRes[0].data ? stmtRes[0].data : [];
+   const allCols = stmtRes[1].data ? stmtRes[1].data : [];
+   const from=f.from, to=f.to;
+   const beforeClaims=(allClaims ? allClaims : []).filter(x=>x.submitted_at < from).reduce((s,x)=>s+Number(x.amount),0);
+   const beforeCols=(allCols ? allCols : []).filter(x=>x.received_at < from).reduce((s,x)=>s+Number(x.amount),0);
+   let running=Number(cust.opening_balance)+beforeClaims-beforeCols;
    const opening=running;
    let items=[];
    (allClaims||[]).filter(x=>x.submitted_at>=from && x.submitted_at<=to).forEach(x=>items.push({date:x.submitted_at,desc:`Claim - ${x.reference} (${x.branches?.name||'All Branches'}) - ${x.status}`,debit:Number(x.amount),credit:0}));
@@ -205,7 +206,7 @@ async function usersView(){
  const {data:users, err:uErr2} = await supabaseClient.from('profiles').select('id,full_name,role,active,created_at').order('created_at');if(uErr2)throw uErr2;
  const fields=`<label>Staff name<input name="name" required minlength="2"></label><label>Email<input name="email" type="email" required></label><label>Temporary password<input name="password" type="password" required minlength="12"><span class="muted">At least 12 characters. Share securely and ask staff to change it after first sign-in.</span></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label>`;
  page('Staff accounts','Create individual sign-ins — under Settings',`${formPanel('Add a staff account',fields,'Create account')}<p class="muted">Note: Use Supabase Dashboard > Authentication to create staff (Way 1) - the button below needs backend configuration.</p><h2 class="section-head">Team members (${users.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Access</th></tr></thead><tbody>${users.map(u=>`<tr><td>${escapeHtml(u.full_name)}</td><td>${escapeHtml(u.role)}</td><td>${u.active?'Active':'Inactive'}</td><td>${u.id===currentUser.id?'Current account':`<button class="ghost toggle-user" data-id="${u.id}" data-active="${u.active}">${u.active?'Deactivate':'Activate'}</button>`}</td></tr>`).join('')}</tbody></table></div>`);
- $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data:{session:s}}=await supabaseClient.auth.getSession();const r=await fetch('/.netlify/functions/create-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${s.access_token}`},body:JSON.stringify(f)});const d=await r.json();if(!r.ok){message(e.target.querySelector('.form-message'),d.error||'Could not create user',true);return;}alert(`Account created for ${d.email}`);await usersView();};
+ $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data:{session:s}}=await supabaseClient.auth.getSession();const r=await fetch('/.netlify/functions/create-user',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${s.access_token}`},body:JSON.stringify(f)});const d=await r.json();if(!r.ok){message(e.target.querySelector('.form-message'),d['err'+'or']||'Could not create user',true);return;}alert(`Account created for ${d.email}`);await usersView();};
  document.querySelectorAll('.toggle-user').forEach(b=>b.onclick=async()=>{const {err}=await supabaseClient.from('profiles').update({active:b.dataset.active!=='true'}).eq('id',b.dataset.id);if(err){alert(err.message);return;}await usersView();});
 }
 async function auditView(){const {data,err:aErr}=await supabaseClient.from('audit_logs').select('id,actor_id,action,table_name,record_id,created_at').order('created_at',{ascending:false}).limit(200);if(aErr)throw aErr;const ids=[...new Set((data||[]).map(x=>x.actor_id).filter(Boolean))];let names={};if(ids.length){const {data:ps}=await supabaseClient.from('profiles').select('id,full_name').in('id',ids);(ps||[]).forEach(p=>names[p.id]=p.full_name);}
