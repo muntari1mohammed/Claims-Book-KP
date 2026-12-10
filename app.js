@@ -109,7 +109,7 @@ document.addEventListener("submit",e=>{
   state.claims.push({id:id(),customerId:f.customerId,month:f.month,reference:f.reference,date:f.date,amount:Number(f.amount),status:f.status});save();toast("Claim registered.");
  }
  if(e.target.id==="addCollection"){
-  state.receiptSeq++;const yr:String=f.date.slice(0,4);const receipt=`CB-${yr}-${String(state.receiptSeq).padStart(6,"0")}`;
+  state.receiptSeq++;const yr=f.date.slice(0,4);const receipt=`CB-${yr}-${String(state.receiptSeq).padStart(6,"0")}`;
   state.collections.push({id:id(),customerId:f.customerId,date:f.date,amount:Number(f.amount),method:f.method,reference:f.reference,receipt});save();toast(`Collection saved. Receipt ${receipt}`);
  }
  render();
