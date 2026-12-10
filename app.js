@@ -117,7 +117,7 @@ async function dashboard(){
  const branchLabels=br.map(b=>b.name);
  const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
  if(window.Chart){
-   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a'},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a'},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,cfg1));
    const cfg2={type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
    const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,cfg2));
@@ -599,22 +599,38 @@ function downloadTemplate(){
 function parseTemplateSheet(rows, outClaims, outColls, outAdjs){
   let hr=-1;
   for(let i=0;i<Math.min(rows.length,10);i++){
-    const row = (rows[i]||[]).map(c=>String(c||'').toUpperCase());
-    if(row.some(c=>c.includes('CUSTOMER')) && row.some(c=>c.includes('MONTH'))) hr=i;
+    const row = (rows[i]||[]).map(c=>String(c||'').trim().toUpperCase());
+    const hasMonth = row.some(c=>c==='MONTH');
+    const hasCust = row.some(c=>c==='CUSTOMER NAME' || c==='CUSTOMER');
+    const hasCat = row.some(c=>c==='CATEGORY');
+    const hasBranch = row.some(c=>c.includes('BRANCH'));
+    const hasClaimed = row.some(c=>c.includes('CLAIMED'));
+    const hasReceived = row.some(c=>c.includes('RECEIVED'));
+    if(hasMonth && hasCust && hasCat && hasBranch && hasClaimed && hasReceived) hr=i;
   }
   if(hr<0) return false;
   const header = rows[hr]||[];
   const colIdx = (needle)=>{
     let idx=-1;
-    header.forEach((c,i)=>{ if(String(c||'').toUpperCase().includes(needle)) idx=i; });
+    header.forEach((c,i)=>{ if(String(c||'').toUpperCase().trim()===needle) idx=i; });
     return idx;
   };
-  const cMonth=colIdx('MONTH'), cCust=colIdx('CUSTOMER'), cCat=colIdx('CATEGORY'), cBranch=colIdx('BRANCH'), cClaim=colIdx('CLAIMED'), cRecv=colIdx('RECEIVED'), cRej=colIdx('REJECTED'), cNotes=colIdx('NOTES');
+  const cMonth=colIdx('MONTH');
+  let cCust=-1;
+  header.forEach((c,i)=>{ const t=String(c||'').toUpperCase().trim(); if(t==='CUSTOMER NAME'||t==='CUSTOMER') cCust=i; });
+  const cCat=colIdx('CATEGORY');
+  let cBranch=-1;
+  header.forEach((c,i)=>{ if(String(c||'').toUpperCase().includes('BRANCH')) cBranch=i; });
+  let cClaim=-1, cRecv=-1, cRej=-1, cNotes=-1;
+  header.forEach((c,i)=>{ const t=String(c||'').toUpperCase(); if(t.includes('CLAIMED')) cClaim=i; if(t.includes('RECEIVED')) cRecv=i; if(t.includes('REJECTED')) cRej=i; if(t.includes('NOTES')) cNotes=i; });
   if(cMonth<0||cCust<0) return false;
   for(let r=hr+1;r<rows.length;r++){
     const row=rows[r]||[];
     const monthRaw = String(row[cMonth]||'').trim().slice(0,7);
-    const cust = cleanName(row[cCust]);
+    const custRaw = String(row[cCust]||'').trim();
+    if(!/[A-Za-z]/.test(custRaw)) continue;
+    if(custRaw.toUpperCase().includes('TOTAL')) continue;
+    const cust = cleanName(custRaw);
     if(!monthRaw||!cust) continue;
     if(!/202\d-\d\d/.test(monthRaw)) continue;
     const cat = cleanName(row[cCat]||'Corporate');
@@ -622,7 +638,7 @@ function parseTemplateSheet(rows, outClaims, outColls, outAdjs){
     const claimed = normNum(row[cClaim]);
     const received = normNum(row[cRecv]);
     const rejected = normNum(row[cRej]);
-    const notes = cleanName(row[cNotes]||'');
+    const notes = cNotes>=0 ? cleanName(row[cNotes]||'') : '';
     if(claimed>0) outClaims.push({customer:cust, category:cat, branch, month:monthRaw, amount:claimed, attendance:0, notes});
     if(received!==0) outColls.push({customer:cust, category:cat, month:monthRaw, amount:received, branch, notes});
     if(rejected!==0) outAdjs.push({customer:cust, category:cat, month:monthRaw, claimed, rejected, branch, notes});
