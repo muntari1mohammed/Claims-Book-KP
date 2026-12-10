@@ -8,6 +8,7 @@ const DEFAULT_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk";
 let supabaseClient, session, currentUser, profile, currentView='dashboard', customersCache=[], branchesCache=[];
 let config = null;
 let chartInstances = [];
+let editingId = null; let editingType = null;
 function destroyCharts(){ chartInstances.forEach(c=>{ try{c.destroy();}catch{} }); chartInstances=[]; }
 function show(id){
   for(const x of ['setup','login','workspace']) { const el = $('#'+x); if(el) el.hidden = x!==id; }
@@ -15,6 +16,31 @@ function show(id){
   else { document.body.classList.add('auth-mode'); }
 }
 function message(el, text, isErr=false){el.textContent=text;el.className=isErr?'err-box':'success';}
+function isAdmin(){ return profile && profile.role==='admin'; }
+async function logAudit(action, tableName, recordId){
+  try{ if(!supabaseClient || !currentUser) return; await supabaseClient.from('audit_logs').insert({actor_id:currentUser.id, action, table_name:tableName, record_id:String(recordId||'')}); }catch{}
+}
+function diffText(oldObj, newObj, fields){
+  const parts=[];
+  fields.forEach(f=>{
+    const o = oldObj[f]; const n = newObj[f];
+    if(String(o??'') !== String(n??'')) parts.push(`${f}: ${o??'—'} → ${n??'—'}`);
+  });
+  return parts.join(' | ') || 'No field changed';
+}
+function setFormValues(form, values){
+  Object.entries(values).forEach(([k,v])=>{
+    const el=form.querySelector(`[name="${k}"]`);
+    if(el) el.value = v ?? '';
+  });
+}
+function startEdit(type, id, label){
+  editingType=type; editingId=id;
+  const banner=document.getElementById('editBanner');
+  if(banner){ banner.style.display='block'; banner.innerHTML=`✏️ <b>Editing ${escapeHtml(label)}</b> — change what you want, then tap <b>Update</b>. <button class="ghost" id="cancelEditBtn" type="button">Cancel Edit</button>`; const cb=$('#cancelEditBtn'); if(cb) cb.onclick=()=>{ editingId=null; editingType=null; const f=$('#content form'); if(f) f.reset(); if(banner) banner.style.display='none'; const sb=$('#content form button'); if(sb) sb.textContent=sb.dataset.origText||sb.textContent; }; }
+  const form=$('#content form'); if(form){ const sb=form.querySelector('button'); if(sb && !sb.dataset.origText) sb.dataset.origText=sb.textContent; if(sb) sb.textContent='Update'; }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
 async function connect(url,key){
  config={url,key}; localStorage.setItem('cb_supabase_config',JSON.stringify(config));
  supabaseClient=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -43,7 +69,7 @@ async function enterWorkspace(){
  $('#logout').hidden=false;show('workspace');loadLogo();await view('dashboard');
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));view(b.dataset.view)});
-function page(title,sub,html){destroyCharts();$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;$('#content').innerHTML=html;}
+function page(title,sub,html){destroyCharts();editingId=null;editingType=null;$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;$('#content').innerHTML=html;}
 async function getCustomers(){const {data,err}=await supabaseClient.from('customers').select('*').eq('active',true).order('name');if(err)throw err;customersCache=data||[];return customersCache;}
 async function getBranches(){const {data,err}=await supabaseClient.from('branches').select('*').eq('active',true).order('name');if(err){branchesCache=[];return [];}branchesCache=data||[];return branchesCache;}
 async function view(name){currentView=name;$('#content').innerHTML='<div class="panel">Loading records…</div>';try{
@@ -80,7 +106,6 @@ async function dashboard(){
  </div>
  <div class="panel"><h2>Claims by Branch / Unit</h2><div class="chart-box" style="height:240px"><canvas id="chartBranch"></canvas></div></div>
  <div class="panel"><h2>Welcome, ${escapeHtml(profile.full_name)}</h2><p>All active staff accounts share the same customer, claim and collection records.</p><div class="two-col"><div><span class="muted">Total claims entered</span><h2>${Number(totalClaims).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div><div><span class="muted">Total collections entered</span><h2>${Number(totalCollected).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div></div></div><div class="panel"><h2>By Branch / Unit</h2><div class="table-wrap"><table><thead><tr><th>Branch</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${byBranch || '<tr><td colspan="4" class="empty">No branches yet</td></tr>'}</tbody></table></div></div>`);
- // --- Build chart data ---
  const months=[]; const now=new Date(); for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(), now.getMonth()-i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }
  const monthLabels=months.map(m=>{ const [y,mo]=m.split('-'); return new Date(Number(y),Number(mo)-1,1).toLocaleString('en',{month:'short',year:'2-digit'}); });
  const claimsByMonth=months.map(mo=>claims.filter(x=>String(x.claim_month||x.submitted_at||'').slice(0,7)===mo).reduce((s,x)=>s+Number(x.amount),0));
@@ -89,54 +114,86 @@ async function dashboard(){
  const catTotals={Corporate:0,'Private Health Insurance':0,NHIS:0};
  cs.forEach(c=>{
    const cat=c.category||'Corporate';
-   const cl=claims.filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);
+   const cl2=claims.filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);
    const co2=cols.filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);
-   const bal=Number(c.opening_balance||0)+cl-co2;
+   const bal=Number(c.opening_balance||0)+cl2-co2;
    if(catTotals[cat]!==undefined) catTotals[cat]+=Math.max(0,bal); else catTotals[cat]=Math.max(0,bal);
  });
  const branchLabels=br.map(b=>b.name);
  const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
  if(window.Chart){
-   const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,{type:'bar',data:{labels:monthLabels,datasets:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a',borderRadius:6},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
-   const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,{type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],datasets:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}}));
-   const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,{type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],datasets:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0d9488',borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
+   const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,{type:'bar',data:{labels:monthLabels,[STRIPPED] GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
+   const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,{type:'doughnut',data:{labels:['Corporate',[STRIPPED] Health Insurance','NHIS'],datasets:[{data:[catTotals.Corporate,[STRIPPED] Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}}));
+   const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,{type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],datasets:[{label:'Claims',data:branchClaims.length?branchClaims:[0],[STRIPPED] '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
  }
 }
-function formPanel(title,fields,button='Save record'){return `<div class="panel"><h2>${title}</h2><form>${fields}<button>${button}</button><p class="form-message"></p></form></div>`;}
-function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
+function formPanel(title,fields,button='Save record'){return `<div class="panel"><h2>${title}</h2><div id="editBanner" class="edit-banner" style="display:none"></div><form>${fields}<button>${button}</button><p class="form-message"></p></form></div>`;}
+function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th><th>Action</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td><td><button class="edit-btn" data-edit-customer="${x.id}">✏️ Edit</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
 async function claimsView(){
  const [cs,br,claimRes] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('*,customers(name,code,currency,category),branches(name)').order('submitted_at',{ascending:false})]);
  const rows=claimRes.data||[]; if(claimRes.err)throw claimRes.err;
  const fields=`<label>Branch / Unit producing claim<select name="branch_id" required><option value="">Select Branch / Unit</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency}) - ${escapeHtml(x.category||'Corporate')}</option>`).join('')}</select></label><label>Claim month<input name="claim_month" type="month" required></label><label>Claim reference<input name="reference" required></label><label>Submission date<input name="submitted_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select name="status"><option>Submitted</option><option>Under review</option><option>Approved</option><option>Part-approved</option><option>Rejected</option><option>Paid</option></select></label><label>Notes<input name="notes"></label>`;
- page('Claims register','Register and track claims against shared customer accounts',`${formPanel('Register a claim',fields,'Save claim')}<div class="section-head"><h2>Claims (${rows.length})</h2><input id="filter" class="search" placeholder="Search claims"></div><div id="claimTable">${claimTable(rows)}</div>`);
- $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}f.claim_month=f.claim_month+'-01';f.amount=Number(f.amount);f.created_by=currentUser.id;const {err}=await supabaseClient.from('claims').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await claimsView();};
+ page('Claims register','Register and track claims — Staff can edit claims. Every edit is logged in Audit Trail.',`${formPanel('Register a claim',fields,'Save claim')}<div class="section-head"><h2>Claims (${rows.length})</h2><input id="filter" class="search" placeholder="Search claims"></div><div id="claimTable">${claimTable(rows)}</div>`);
+ const form=$('#content form');
+ form.onsubmit=async e=>{
+   e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+   if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}
+   f.claim_month=f.claim_month+'-01';f.amount=Number(f.amount);
+   if(editingType==='claim' && editingId){
+     const oldRow=rows.find(r=>r.id===editingId)||{};
+     const {err}=await supabaseClient.from('claims').update({branch_id:f.branch_id,customer_id:f.customer_id,claim_month:f.claim_month,reference:f.reference,submitted_at:f.submitted_at,amount:f.amount,status:f.status,notes:f.notes}).eq('id',editingId);
+     if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}
+     await logAudit(`EDITED Claim ${oldRow.reference||''} — ${diffText({branch_id:oldRow.branch_id,amount:oldRow.amount,status:oldRow.status,reference:oldRow.reference},{branch_id:f.branch_id,amount:f.amount,status:f.status,reference:f.reference},['branch_id','amount','status','reference'])} by ${profile.full_name}`,'claims',editingId);
+     alert('Claim updated. Change logged in Audit Trail.'); await claimsView(); return;
+   }
+   f.created_by=currentUser.id;const {err}=await supabaseClient.from('claims').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await claimsView();
+ };
  $('#filter').oninput=e=>$('#claimTable').innerHTML=claimTable(rows.filter(x=>(x.reference+' '+x.customers?.name+' '+x.branches?.name+' '+x.status+' '+(x.customers?.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
+ $('#claimTable').addEventListener('click',e=>{
+   const b=e.target.closest('[data-edit-claim]'); if(!b) return;
+   const row=rows.find(r=>r.id===b.dataset.editClaim); if(!row) return;
+   setFormValues(form,{branch_id:row.branch_id,customer_id:row.customer_id,claim_month:String(row.claim_month||'').slice(0,7),reference:row.reference,submitted_at:row.submitted_at,amount:row.amount,status:row.status,notes:row.notes||''});
+   startEdit('claim',row.id,`Claim ${row.reference}`);
+ });
 }
-function claimTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Month</th><th>Customer</th><th>Category</th><th>Reference</th><th>Submitted</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.customers?.category||'Corporate')}</td><td>${escapeHtml(x.reference)}</td><td>${escapeHtml(x.submitted_at)}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td>${escapeHtml(x.status)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">No claims recorded</td></tr>'}</tbody></table></div>`;}
+function claimTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Month</th><th>Customer</th><th>Category</th><th>Reference</th><th>Submitted</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.customers?.category||'Corporate')}</td><td>${escapeHtml(x.reference)}</td><td>${escapeHtml(x.submitted_at)}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td>${escapeHtml(x.status)}</td><td><button class="edit-btn" data-edit-claim="${x.id}">✏️ Edit</button></td></tr>`).join('')||'<tr><td colspan="9" class="empty">No claims recorded</td></tr>'}</tbody></table></div>`;}
 async function collectionsView(){
  const [cs,br,colRes] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('collections').select('*,customers(name,currency,code),branches(name)').order('received_at',{ascending:false})]);
  const rows=colRes.data||[]; if(colRes.err) throw colRes.err;
+ const canEdit = isAdmin();
  const fields=`<label>Branch / Unit<select name="branch_id" required><option value="">Select Branch / Unit</option><option value="ALL">🌐 All Branches / All Units</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Date received<input name="received_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Payment method<select name="method"><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CHEQUE">Cheque</option><option value="MOBILE_MONEY">Mobile money</option><option value="OTHER">Other</option></select></label><label>Payment reference<input name="reference"></label><label>Notes<input name="notes"></label>`;
- page('Collections & receipts','Record payments for one branch OR for all branches, and print a receipt',`${formPanel('Record a collection',fields,'Save collection & issue receipt')}<div class="section-head"><h2>Collections (${rows.length})</h2><input id="filter" class="search" placeholder="Search receipts"></div><div id="collectionTable">${collectionTable(rows)}</div><div id="receiptArea"></div>`);
- $('#content form').onsubmit=async e=>{
+ page('Collections & receipts','Record payments — Admin only can edit collections. Receipt number stays the same when edited.',`${canEdit?'':`<div class="panel"><p class="muted">You can view collections. Only Admin can edit a collection.</p></div>`}${formPanel(canEdit?'Record a collection':'Record a collection (Admin only for edit)',fields,'Save collection & issue receipt')}<div class="section-head"><h2>Collections (${rows.length})</h2><input id="filter" class="search" placeholder="Search receipts"></div><div id="collectionTable">${collectionTable(rows,canEdit)}</div><div id="receiptArea"></div>`);
+ const form=$('#content form');
+ form.onsubmit=async e=>{
    e.preventDefault();
    const f=Object.fromEntries(new FormData(e.target));
    if(!f.branch_id){message(e.target.querySelector('.form-message'),'Please select Branch / Unit',true);return;}
-   if(f.branch_id==='ALL') f.branch_id=null;
-   f.amount=Number(f.amount);f.created_by=currentUser.id;
+   const branchForSave = f.branch_id==='ALL' ? null : f.branch_id;
+   if(editingType==='collection' && editingId){
+     if(!isAdmin()){message(e.target.querySelector('.form-message'),'Only Admin can edit collections',true);return;}
+     const oldRow=rows.find(r=>r.id===editingId)||{};
+     const {err}=await supabaseClient.from('collections').update({branch_id:branchForSave,customer_id:f.customer_id,received_at:f.received_at,amount:Number(f.amount),method:f.method,reference:f.reference,notes:f.notes}).eq('id',editingId);
+     if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}
+     await logAudit(`EDITED Collection Receipt ${oldRow.receipt_no||''} — ${diffText({amount:oldRow.amount,received_at:oldRow.received_at,method:oldRow.method},{amount:Number(f.amount),received_at:f.received_at,method:f.method},['amount','received_at','method'])} — Receipt number KEPT SAME by ${profile.full_name}`,'collections',editingId);
+     alert(`Collection updated. Receipt ${oldRow.receipt_no} kept same. Logged in Audit Trail.`); await collectionsView(); return;
+   }
+   f.branch_id=branchForSave; f.amount=Number(f.amount);f.created_by=currentUser.id;
    const {data,err}=await supabaseClient.from('collections').insert(f).select('*,customers(name,currency,code),branches(name)').single();
    if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}
    await collectionsView();
    showReceipt(data);
  };
- $('#filter').oninput=e=>$('#collectionTable').innerHTML=collectionTable(rows.filter(x=>(x.receipt_no+' '+x.reference+' '+x.customers?.name+' '+(x.branches?.name||'All Branches')).toLowerCase().includes(e.target.value.toLowerCase())));
+ $('#filter').oninput=e=>$('#collectionTable').innerHTML=collectionTable(rows.filter(x=>(x.receipt_no+' '+x.reference+' '+x.customers?.name+' '+(x.branches?.name||'All Branches')).toLowerCase().includes(e.target.value.toLowerCase())),canEdit);
  $('#collectionTable').addEventListener('click',e=>{
-   const b=e.target.closest('.print-receipt'); if(!b) return;
-   const row = rows.find(r=>r.id===b.dataset.id);
-   if(row) showReceipt(row);
+   const pr=e.target.closest('.print-receipt'); if(pr){ const row=rows.find(r=>r.id===pr.dataset.id); if(row) showReceipt(row); return; }
+   const b=e.target.closest('[data-edit-collection]'); if(!b) return;
+   if(!isAdmin()){ alert('Only Admin can edit collections'); return; }
+   const row=rows.find(r=>r.id===b.dataset.editCollection); if(!row) return;
+   setFormValues(form,{branch_id:row.branch_id?row.branch_id:'ALL',customer_id:row.customer_id,received_at:row.received_at,amount:row.amount,method:row.method,reference:row.reference||'',notes:row.notes||''});
+   startEdit('collection',row.id,`Collection Receipt ${row.receipt_no} — Receipt number will stay the same`);
  });
 }
-function collectionTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Date</th><th>Receipt no.</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th><th>Receipt</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'🌐 All Branches')}</td><td>${escapeHtml(x.received_at)}</td><td><b>${escapeHtml(x.receipt_no||'')}</b></td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.method.replace('_',' '))}</td><td>${escapeHtml(x.reference||'—')}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td><button class="ghost print-receipt" data-id="${x.id}">🧾 Print</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No collections recorded</td></tr>'}</tbody></table></div>`;}
+function collectionTable(rows,canEdit){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Date</th><th>Receipt no.</th><th>Customer</th><th>Method</th><th>Reference</th><th>Amount</th><th>Receipt</th>${canEdit?'<th>Action</th>':''}</tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'🌐 All Branches')}</td><td>${escapeHtml(x.received_at)}</td><td><b>${escapeHtml(x.receipt_no||'')}</b></td><td>${escapeHtml(x.customers?.name||'')}</td><td>${escapeHtml(x.method.replace('_',' '))}</td><td>${escapeHtml(x.reference||'—')}</td><td>${fmtMoney(x.amount,x.customers?.currency||'GHS')}</td><td><button class="ghost print-receipt" data-id="${x.id}">🧾 Print</button></td>${canEdit?`<td><button class="edit-btn" data-edit-collection="${x.id}">✏️ Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${canEdit?9:8}" class="empty">No collections recorded</td></tr>`}</tbody></table></div>`;}
 function showReceipt(col){
   const companyName = localStorage.getItem('cb_company_name')||'NEW CRYSTAL HEALTH SERVICES LTD.';
   const companyLogo = localStorage.getItem('cb_company_logo')||'';
@@ -274,18 +331,48 @@ async function settingsView(tab='company'){
   if(tab==='customers'){
     const cs=await getCustomers();
     const fields=`<label>Customer code<input name="code" required maxlength="40"></label><label>Customer name<input name="name" required></label><label>Category<select name="category"><option>Corporate</option><option>Private Health Insurance</option><option>NHIS</option></select></label><label>Contact person<input name="contact"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><label>Currency<select name="currency">${['GHS','USD','GBP','EUR','NGN','XOF'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Opening balance<input name="opening_balance" type="number" min="0" step="0.01" value="0"></label><label>Credit days<input name="credit_days" type="number" min="0" value="30"></label>`;
-    page('Company Settings','Customers are now managed inside Company Settings',`${tabsHtml}${formPanel('Add a customer',fields,'Save customer')}<div class="section-head"><h2>Customer register (${cs.length})</h2><input id="filter" class="search" placeholder="Search customers"></div><div id="customerTable">${customerTable(cs)}</div>`);
+    page('Company Settings','Customers — Staff can edit customers. Every edit is logged.',`${tabsHtml}${formPanel('Add a customer',fields,'Save customer')}<div class="section-head"><h2>Customer register (${cs.length})</h2><input id="filter" class="search" placeholder="Search customers"></div><div id="customerTable">${customerTable(cs)}</div>`);
     document.querySelectorAll('.settings-tab').forEach(b=>b.onclick=()=>settingsView(b.dataset.tab));
-    $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.opening_balance=Number(f.opening_balance);f.credit_days=Number(f.credit_days);f.code=f.code.trim();f.name=f.name.trim();const msg=e.target.querySelector('.form-message');const {err}=await supabaseClient.from('customers').insert(f);if(err){message(msg,err.message,true);return;}await settingsView('customers');};
+    const form=$('#content form');
+    form.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.opening_balance=Number(f.opening_balance);f.credit_days=Number(f.credit_days);f.code=f.code.trim();f.name=f.name.trim();const msg=e.target.querySelector('.form-message');
+      if(editingType==='customer' && editingId){
+        const oldRow=cs.find(c=>c.id===editingId)||{};
+        const {err}=await supabaseClient.from('customers').update({code:f.code,name:f.name,category:f.category,contact:f.contact,phone:f.phone,email:f.email,currency:f.currency,opening_balance:f.opening_balance,credit_days:f.credit_days}).eq('id',editingId);
+        if(err){message(msg,err.message,true);return;}
+        await logAudit(`EDITED Customer ${oldRow.name||''} — ${diffText({name:oldRow.name,phone:oldRow.phone,opening_balance:oldRow.opening_balance,category:oldRow.category},{name:f.name,phone:f.phone,opening_balance:f.opening_balance,category:f.category},['name','phone','opening_balance','category'])} by ${profile.full_name}`,'customers',editingId);
+        alert('Customer updated. Logged in Audit Trail.'); await settingsView('customers'); return;
+      }
+      const {err}=await supabaseClient.from('customers').insert(f);if(err){message(msg,err.message,true);return;}await settingsView('customers');};
     $('#filter').oninput=e=>$('#customerTable').innerHTML=customerTable(cs.filter(x=>(x.name+' '+x.code+' '+(x.phone||'')+' '+(x.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
+    $('#customerTable').addEventListener('click',e=>{
+      const b=e.target.closest('[data-edit-customer]'); if(!b) return;
+      const row=cs.find(c=>c.id===b.dataset.editCustomer); if(!row) return;
+      setFormValues(form,{code:row.code,name:row.name,category:row.category||'Corporate',contact:row.contact||'',phone:row.phone||'',email:row.email||'',currency:row.currency,opening_balance:row.opening_balance,credit_days:row.credit_days});
+      startEdit('customer',row.id,`Customer ${row.name}`);
+    });
     return;
   }
   if(tab==='branches'){
     const br=await getBranches();
     const fields=`<label>Branch / Unit name<input name="name" required placeholder="e.g. Ashaiman"></label><label>Code<input name="code" placeholder="e.g. ASH"></label><label>Location<input name="location" placeholder="e.g. Ashaiman"></label>`;
-    page('Company Settings','Branches / Units are now managed inside Company Settings',`${tabsHtml}${formPanel('Add a branch / unit',fields,'Save branch')}<h2 class="section-head">Branches (${br.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Location</th><th>Status</th></tr></thead><tbody>${br.map(x=>`<tr><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.code||'—')}</td><td>${escapeHtml(x.location||'—')}</td><td>${x.active?'Active':'Inactive'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No branches found</td></tr>'}</tbody></table></div>`);
+    page('Company Settings','Branches / Units — Staff can edit. Every edit is logged.',`${tabsHtml}${formPanel('Add a branch / unit',fields,'Save branch')}<h2 class="section-head">Branches (${br.length})</h2><div id="branchTable"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>${br.map(x=>`<tr><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.code||'—')}</td><td>${escapeHtml(x.location||'—')}</td><td>${x.active?'Active':'Inactive'}</td><td><button class="edit-btn" data-edit-branch="${x.id}">✏️ Edit</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No branches found</td></tr>'}</tbody></table></div></div>`);
     document.querySelectorAll('.settings-tab').forEach(b=>b.onclick=()=>settingsView(b.dataset.tab));
-    $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.name=f.name.trim();const {err}=await supabaseClient.from('branches').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await settingsView('branches');};
+    const form=$('#content form');
+    form.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.name=f.name.trim();
+      if(editingType==='branch' && editingId){
+        const oldRow=br.find(x=>x.id===editingId)||{};
+        const {err}=await supabaseClient.from('branches').update({name:f.name,code:f.code,location:f.location}).eq('id',editingId);
+        if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}
+        await logAudit(`EDITED Branch ${oldRow.name||''} — ${diffText({name:oldRow.name,code:oldRow.code,location:oldRow.location},{name:f.name,code:f.code,location:f.location},['name','code','location'])} by ${profile.full_name}`,'branches',editingId);
+        alert('Branch updated. Logged in Audit Trail.'); await settingsView('branches'); return;
+      }
+      const {err}=await supabaseClient.from('branches').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await settingsView('branches');};
+    $('#branchTable').addEventListener('click',e=>{
+      const b=e.target.closest('[data-edit-branch]'); if(!b) return;
+      const row=br.find(x=>x.id===b.dataset.editBranch); if(!row) return;
+      setFormValues(form,{name:row.name,code:row.code||'',location:row.location||''});
+      startEdit('branch',row.id,`Branch ${row.name}`);
+    });
     return;
   }
 }
@@ -317,12 +404,31 @@ async function ageingView(){
 async function adjudicationView(){
   const [cs, br, adjRes] = await Promise.all([getCustomers(), getBranches(), supabaseClient.from('adjudications').select('*,customers(name,currency),branches(name)').order('adjudicated_at',{ascending:false})]);
   const rows=adjRes.data||[]; if(adjRes.err) throw adjRes.err;
+  const canEdit = isAdmin();
   const fields=`<label>Branch / Unit<select name="branch_id" required><option value="">Select Branch</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency})</option>`).join('')}</select></label><label>Claim Reference<input name="claim_reference" required placeholder="e.g. CLM-2026-001"></label><label>Claim Month<input name="claim_month" type="month" required></label><label>Date Submitted<input name="submitted_at" type="date" required></label><label>Claimed Amount<input name="claimed_amount" type="number" min="0" step="0.01" required></label><label>Rejected Amount<input name="rejected_amount" type="number" min="0" step="0.01" required value="0"></label><label>Rejection Reason<select name="reason"><option>Missing documents</option><option>Incorrect pricing / tariff</option><option>Duplicate claim</option><option>Service not covered</option><option>Late submission</option><option>Wrong patient / member ID</option><option>Other</option></select></label><label>Date Adjudicated<input name="adjudicated_at" type="date" required></label>`;
-  page('Adjudication','Record how much of a claim was rejected',`${formPanel('Record Adjudication',fields,'Save Adjudication')}<div class="section-head"><h2>Adjudications (${rows.length})</h2><input id="filter" class="search" placeholder="Search by customer / reference / reason"></div><div id="adjTable">${adjTable(rows)}</div>`);
-  $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.branch_id){message(e.target.querySelector('.form-message'),'Select Branch',true);return;}if(Number(f.rejected_amount)>Number(f.claimed_amount)){message(e.target.querySelector('.form-message'),'Rejected cannot be more than Claimed',true);return;}f.claim_month=f.claim_month+'-01';f.claimed_amount=Number(f.claimed_amount);f.rejected_amount=Number(f.rejected_amount);f.created_by=currentUser.id;const {err}=await supabaseClient.from('adjudications').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await adjudicationView();};
-  $('#filter').oninput=e=>$('#adjTable').innerHTML=adjTable(rows.filter(x=>(x.claim_reference+' '+x.customers?.name+' '+x.reason).toLowerCase().includes(e.target.value.toLowerCase())));
+  page('Adjudication','Record how much of a claim was rejected — Admin only can edit adjudication',`${canEdit?'':`<div class="panel"><p class="muted">You can view adjudications. Only Admin can edit an adjudication.</p></div>`}${formPanel('Record Adjudication',fields,'Save Adjudication')}<div class="section-head"><h2>Adjudications (${rows.length})</h2><input id="filter" class="search" placeholder="Search by customer / reference / reason"></div><div id="adjTable">${adjTable(rows,canEdit)}</div>`);
+  const form=$('#content form');
+  form.onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.branch_id){message(e.target.querySelector('.form-message'),'Select Branch',true);return;}if(Number(f.rejected_amount)>Number(f.claimed_amount)){message(e.target.querySelector('.form-message'),'Rejected cannot be more than Claimed',true);return;}
+    if(editingType==='adjudication' && editingId){
+      if(!isAdmin()){message(e.target.querySelector('.form-message'),'Only Admin can edit adjudication',true);return;}
+      const oldRow=rows.find(r=>r.id===editingId)||{};
+      f.claim_month=f.claim_month+'-01';f.claimed_amount=Number(f.claimed_amount);f.rejected_amount=Number(f.rejected_amount);
+      const {err}=await supabaseClient.from('adjudications').update({branch_id:f.branch_id,customer_id:f.customer_id,claim_reference:f.claim_reference,claim_month:f.claim_month,submitted_at:f.submitted_at,claimed_amount:f.claimed_amount,rejected_amount:f.rejected_amount,reason:f.reason,adjudicated_at:f.adjudicated_at}).eq('id',editingId);
+      if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}
+      await logAudit(`EDITED Adjudication ${oldRow.claim_reference||''} — ${diffText({claimed_amount:oldRow.claimed_amount,rejected_amount:oldRow.rejected_amount,reason:oldRow.reason},{claimed_amount:f.claimed_amount,rejected_amount:f.rejected_amount,reason:f.reason},['claimed_amount','rejected_amount','reason'])} by ${profile.full_name}`,'adjudications',editingId);
+      alert('Adjudication updated. Logged in Audit Trail.'); await adjudicationView(); return;
+    }
+    f.claim_month=f.claim_month+'-01';f.claimed_amount=Number(f.claimed_amount);f.rejected_amount=Number(f.rejected_amount);f.created_by=currentUser.id;const {err}=await supabaseClient.from('adjudications').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await adjudicationView();};
+  $('#filter').oninput=e=>$('#adjTable').innerHTML=adjTable(rows.filter(x=>(x.claim_reference+' '+x.customers?.name+' '+x.reason).toLowerCase().includes(e.target.value.toLowerCase())),canEdit);
+  $('#adjTable').addEventListener('click',e=>{
+    const b=e.target.closest('[data-edit-adj]'); if(!b) return;
+    if(!isAdmin()){ alert('Only Admin can edit adjudication'); return; }
+    const row=rows.find(r=>r.id===b.dataset.editAdj); if(!row) return;
+    setFormValues(form,{branch_id:row.branch_id,customer_id:row.customer_id,claim_reference:row.claim_reference,claim_month:String(row.claim_month||'').slice(0,7),submitted_at:row.submitted_at,claimed_amount:row.claimed_amount,rejected_amount:row.rejected_amount,reason:row.reason,adjudicated_at:row.adjudicated_at});
+    startEdit('adjudication',row.id,`Adjudication ${row.claim_reference}`);
+  });
 }
-function adjTable(rows){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Customer</th><th>Claim Ref</th><th>Month</th><th>Claimed</th><th>Rejected</th><th>Approved</th><th>Reason</th><th>Adjudicated</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(x.customers?.name||'')}</td><td><b>${escapeHtml(x.claim_reference)}</b></td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${fmtMoney(x.claimed_amount,x.customers?.currency||'GHS')}</td><td style="color:#b91c1c"><b>${fmtMoney(x.rejected_amount,x.customers?.currency||'GHS')}</b></td><td style="color:#15803d"><b>${fmtMoney(x.approved_amount,x.customers?.currency||'GHS')}</b></td><td>${escapeHtml(x.reason||'')}</td><td>${escapeHtml(x.adjudicated_at)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">No adjudications yet</td></tr>'}</tbody></table></div>`;}
+function adjTable(rows,canEdit){return `<div class="table-wrap"><table><thead><tr><th>Branch</th><th>Customer</th><th>Claim Ref</th><th>Month</th><th>Claimed</th><th>Rejected</th><th>Approved</th><th>Reason</th><th>Adjudicated</th>${canEdit?'<th>Action</th>':''}</tr></thead><tbody>${rows.map(x=>`<tr><td>${escapeHtml(x.branches?.name||'—')}</td><td>${escapeHtml(x.customers?.name||'')}</td><td><b>${escapeHtml(x.claim_reference)}</b></td><td>${escapeHtml(String(x.claim_month).slice(0,7))}</td><td>${fmtMoney(x.claimed_amount,x.customers?.currency||'GHS')}</td><td style="color:#b91c1c"><b>${fmtMoney(x.rejected_amount,x.customers?.currency||'GHS')}</b></td><td style="color:#15803d"><b>${fmtMoney(x.approved_amount,x.customers?.currency||'GHS')}</b></td><td>${escapeHtml(x.reason||'')}</td><td>${escapeHtml(x.adjudicated_at)}</td>${canEdit?`<td><button class="edit-btn" data-edit-adj="${x.id}">✏️ Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${canEdit?10:9}" class="empty">No adjudications yet</td></tr>`}</tbody></table></div>`;}
 async function adjudicationReportView(){
   const [cs, br, repRes] = await Promise.all([getCustomers(), getBranches(), supabaseClient.from('adjudications').select('*,customers(name,currency),branches(name)').order('adjudicated_at')]);
   const allRows=repRes.data||[]; if(repRes.err) throw repRes.err;
