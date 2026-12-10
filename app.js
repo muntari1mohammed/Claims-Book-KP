@@ -75,6 +75,7 @@ async function getCustomers(){const {data,err}=await supabaseClient.from('custom
 async function getBranches(){const {data,err}=await supabaseClient.from('branches').select('*').eq('active',true).order('name');if(err){branchesCache=[];return [];}branchesCache=data||[];return branchesCache;}
 async function view(name){currentView=name;$('#content').innerHTML='<div class="panel">Loading records…</div>';try{
  if(name==='dashboard') return await dashboard();
+ if(name==='import') return await importView();
  if(name==='customers') return await settingsView('customers');
  if(name==='branches') return await settingsView('branches');
  if(name==='claims') return await claimsView();
@@ -116,11 +117,11 @@ async function dashboard(){
  const branchLabels=br.map(b=>b.name);
  const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
  if(window.Chart){
-   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a',borderRadius:6},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a'},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,cfg1));
    const cfg2={type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
    const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,cfg2));
-   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0f2a4a',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'Claims: GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0f2a4a'}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'Claims: GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,cfg3));
  }
 }
@@ -540,5 +541,246 @@ async function claimsSummaryView(){
     if(f.fromMonth > f.toMonth){ alert('From Month cannot be after To Month'); return; }
     render(f.mode, f.fromMonth, f.toMonth, f.customer_id, f.branch_id, f.category);
   };
+}
+// ===== IMPORT ENGINE =====
+const IMPORT_BRANCHES = ['ASHAIMAN','MEDICAL MALL','MICHEL CAMP','TEMA','AFENYO','ADJEI KOJO','TAKORADI'];
+const MONTH_MAP = {JANUARY:'2026-01',FEBRUARY:'2026-02',MARCH:'2026-03',APRIL:'2026-04',MAY:'2026-05',JUNE:'2026-06',JULY:'2026-07',AUGUST:'2026-08',SEPTEMBER:'2026-09',OCTOBER:'2026-10',NOVEMBER:'2026-11',DECEMBER:'2026-12'};
+let importParsed = {claims:[], collections:[], adjudications:[], customers:new Map(), warnings:[]};
+function cleanName(s){ return String(s||'').trim().replace(/\s+/g,' '); }
+function monthFromFilename(name){
+  const up = String(name||'').toUpperCase();
+  for(const k in MONTH_MAP){ if(up.includes(k)) return MONTH_MAP[k]; }
+  return null;
+}
+function normNum(v){
+  if(v===null||v===undefined||v==='') return 0;
+  const n = Number(String(v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));
+  return isNaN(n)?0:n;
+}
+function findHeaderRow(rows, needle){
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const row = rows[i]||[];
+    if(row.some(c=>String(c||'').toUpperCase().includes(needle))) return i;
+  }
+  return -1;
+}
+function parseSummarySheet(rows, sheetName, month, outClaims){
+  const upperSheet = String(sheetName||'').toUpperCase();
+  if(upperSheet.includes('TAKORADI')){
+    const hr = findHeaderRow(rows,'INS');
+    if(hr<0) return;
+    const header = rows[hr]||[];
+    let nameCol=-1, amtCol=-1;
+    header.forEach((c,idx)=>{ const t=String(c||'').toUpperCase(); if(t.includes('INS')||t.includes('COY')) nameCol=idx; if(t.includes('TOTAL')) amtCol=idx; });
+    if(nameCol<0) nameCol=2; if(amtCol<0) amtCol=3;
+    for(let r=hr+1;r<rows.length;r++){
+      const row=rows[r]||[];
+      const name=cleanName(row[nameCol]);
+      if(!name||name.toUpperCase().includes('TOTAL')||/^\d+$/.test(name)) continue;
+      const amt=normNum(row[amtCol]);
+      if(amt>0) outClaims.push({customer:name, category:'Corporate', branch:'TAKORADI', month, amount:amt, attendance: normNum(row[amtCol+1]||0)});
+    }
+    return;
+  }
+  if(upperSheet.includes('NHIS')){
+    const hr = findHeaderRow(rows,'ASHAIMAN');
+    if(hr<0) return;
+    const header = rows[hr]||[];
+    for(let r=hr+1;r<Math.min(rows.length, hr+6);r++){
+      const row=rows[r]||[];
+      const nums = row.map(normNum).filter(n=>n>0);
+      if(nums.length>=3){
+        IMPORT_BRANCHES.forEach(b=>{
+          let col=-1;
+          header.forEach((c,idx)=>{ if(String(c||'').toUpperCase().trim()===b) col=idx; });
+          if(col>=0){
+            const amt=normNum(row[col]);
+            if(amt>0) outClaims.push({customer:'NHIS', category:'NHIS', branch:b, month, amount:amt, attendance: normNum(row[col+1]||0)});
+          }
+        });
+        return;
+      }
+    }
+    return;
+  }
+  const hr = findHeaderRow(rows,'ASHAIMAN');
+  if(hr<0) return;
+  const header = rows[hr]||[];
+  let compCol=-1;
+  header.forEach((c,idx)=>{ const t=String(c||'').toUpperCase(); if(t.includes('COMPAN')||t.includes('INS')||t.includes('COY')) compCol=idx; });
+  if(compCol<0) compCol=2;
+  const cat = upperSheet.includes('PRIVATE') ? 'Private Health Insurance' : 'Corporate';
+  for(let r=hr+1;r<rows.length;r++){
+    const row=rows[r]||[];
+    const name=cleanName(row[compCol]);
+    if(!name) continue;
+    const upName=name.toUpperCase();
+    if(upName.includes('TOTAL')||upName.includes('PERCENT')||upName==='COMPANIES') continue;
+    if(/^\d+$/.test(name)) continue;
+    IMPORT_BRANCHES.forEach(b=>{
+      let col=-1;
+      header.forEach((c,idx)=>{ if(String(c||'').toUpperCase().trim()===b) col=idx; });
+      if(col<0) return;
+      const amt=normNum(row[col]);
+      if(amt>0) outClaims.push({customer:name, category:cat, branch:b, month, amount:amt, attendance: normNum(row[col+1]||0)});
+    });
+  }
+}
+function parseCollectionsSheet(rows, outColls, outAdjs){
+  let dateRow=-1, labelRow=-1;
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const row=rows[i]||[];
+    if(row.some(c=>String(c||'').includes('2026-'))) dateRow=i;
+    if(row.some(c=>String(c||'').toUpperCase()==='CLAIMED')) labelRow=i;
+  }
+  if(dateRow<0||labelRow<0) return;
+  const dates = rows[dateRow]||[];
+  const labels = rows[labelRow]||[];
+  const monthCols=[];
+  for(let c=0;c<labels.length;c++){
+    if(String(labels[c]||'').toUpperCase().trim()==='CLAIMED'){
+      const dStr=String(dates[c]||'');
+      const m = dStr.slice(0,7);
+      if(m && /2026-\d\d/.test(m)) monthCols.push({month:m, claimedCol:c, receivedCol:c+1, rejectedCol:c+2});
+    }
+  }
+  for(let r=Math.max(dateRow,labelRow)+1;r<rows.length;r++){
+    const row=rows[r]||[];
+    const name=cleanName(row[2]);
+    if(!name) continue;
+    const up=name.toUpperCase();
+    if(up.includes('GRAND TOTAL')) continue;
+    if(up.includes('PRIVATE HEALTH INSURANCE') && name.length>25) continue;
+    if(up.includes('CORPORATE COMPANIES')) continue;
+    const custName = (up==='NHIS') ? 'NHIS' : name;
+    const cat = (custName==='NHIS') ? 'NHIS' : (r<25 ? 'Private Health Insurance' : 'Corporate');
+    monthCols.forEach(mc=>{
+      const claimed=normNum(row[mc.claimedCol]);
+      const received=normNum(row[mc.receivedCol]);
+      const rejected=normNum(row[mc.rejectedCol]);
+      if(received!==0) outColls.push({customer:custName, category:cat, month:mc.month, amount:received, claimedForRef:claimed});
+      if(rejected!==0) outAdjs.push({customer:custName, category:cat, month:mc.month, claimed:claimed, rejected:rejected});
+    });
+  }
+}
+async function importView(){
+  if(!isAdmin()){
+    page('Import Excel','Only Admin can import — to protect your data',`<div class="panel"><p>Only an <b>Admin</b> account can import Excel files. Please sign in as Admin.</p></div>`);
+    return;
+  }
+  page('Import Excel','Load your 9 Monthly Summary files + 1 Collections file — preview first, then confirm',`<div class="panel"><h2>Step 1 — Select all 10 files</h2><p class="muted">Select the 9 files: JANUARY … SEPTEMBER Summary + the file named <b>CLAIMS_COLLECTION_DATA_FOR_UPLOAD.xlsx</b><br>Hold Ctrl (or Cmd) to select many files at once.</p><input type="file" id="importFiles" accept=".xlsx,.xls,.csv" multiple style="padding:12px;border:1px dashed #0f2a4a;border-radius:10px"><p class="muted">Rules: Summary files → Claims only. Collections file → Received = Collections, Rejected = Adjudication. Claimed in Collections file is ignored. Q1/Q2/Q3/Q4/Year totals ignored.</p><div id="importPreview"></div><div id="importActions" style="display:none;margin-top:12px"><button id="confirmImportBtn" class="btn-teal">✅ Confirm Import — Save to App</button> <button id="cancelImportBtn" class="ghost">Cancel</button></div></div><div class="panel"><h2>What will happen</h2><ul><li>Customers created automatically from company names</li><li>7 Branches created: Ashaiman, Medical Mall, Michel Camp, Tema, Afenyo, Adjei Kojo, Takoradi</li><li>Claims: 1 per Company + Branch + Month where amount &gt; 0</li><li>Collections: 1 per Customer + Month where Received ≠ 0, Branch = All Branches, Date = end of month</li><li>Adjudication: 1 per Customer + Month where Rejected ≠ 0</li><li>If you run import twice, it will create duplicates — import once only</li></ul></div>`);
+  const input = $('#importFiles');
+  input.onchange = async (e)=>{
+    const files = Array.from(e.target.files||[]);
+    if(!files.length) return;
+    $('#importPreview').innerHTML = '<div class="panel">Reading files… please wait</div>';
+    importParsed = {claims:[], collections:[], adjudications:[], customers:new Map(), warnings:[]};
+    for(const f of files){
+      try{
+        const buf = await f.arrayBuffer();
+        const wb = XLSX.read(buf, {type:'array'});
+        const isColl = f.name.toUpperCase().includes('COLLECTION') || f.name.toUpperCase().includes('CLAIMS_COLLECTION');
+        if(isColl){
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
+          parseCollectionsSheet(rows, importParsed.collections, importParsed.adjudications);
+        } else {
+          const month = monthFromFilename(f.name);
+          if(!month){ importParsed.warnings.push(f.name + ' — month not found in filename, skipped'); continue; }
+          for(const sn of wb.SheetNames){
+            if(sn.toUpperCase().includes('SUMMARY') && !sn.toUpperCase().includes('PRIVATE') && !sn.toUpperCase().includes('CORP') && !sn.toUpperCase().includes('NHIS')) continue;
+            const ws = wb.Sheets[sn];
+            const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
+            parseSummarySheet(rows, sn, month, importParsed.claims);
+          }
+        }
+      }catch(err2){ importParsed.warnings.push(f.name + ' — could not read: ' + err2.message); }
+    }
+    const seen = new Set(); const dedup=[];
+    importParsed.claims.forEach(c=>{ const k=c.customer+'|'+c.branch+'|'+c.month+'|'+c.amount; if(!seen.has(k)){seen.add(k); dedup.push(c);} });
+    importParsed.claims = dedup;
+    const totClaims = importParsed.claims.reduce((s,x)=>s+Number(x.amount),0);
+    const totColl = importParsed.collections.reduce((s,x)=>s+Number(x.amount),0);
+    const totRej = importParsed.adjudications.reduce((s,x)=>s+Number(x.rejected),0);
+    const custSet = new Set([...importParsed.claims.map(x=>x.customer), ...importParsed.collections.map(x=>x.customer), ...importParsed.adjudications.map(x=>x.customer)]);
+    const byMonth = {};
+    importParsed.claims.forEach(c=>{ byMonth[c.month]=(byMonth[c.month]||0)+Number(c.amount); });
+    const monthRows = Object.keys(byMonth).sort().map(m=>`<tr><td>${m}</td><td>${importParsed.claims.filter(x=>x.month===m).length}</td><td>${fmtMoney(byMonth[m],'GHS')}</td><td>${fmtMoney(importParsed.collections.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.amount),0),'GHS')}</td><td>${fmtMoney(importParsed.adjudications.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.rejected),0),'GHS')}</td></tr>`).join('');
+    $('#importPreview').innerHTML = `<div class="panel"><h2>Preview — Check before you Confirm</h2><div class="grid"><div class="card"><small>Customers found</small><strong>${custSet.size}</strong></div><div class="card"><small>Claims to create</small><strong>${importParsed.claims.length}</strong><br>${fmtMoney(totClaims,'GHS')}</div><div class="card"><small>Collections to create</small><strong>${importParsed.collections.length}</strong><br>${fmtMoney(totColl,'GHS')}</div><div class="card"><small>Adjudications to create</small><strong>${importParsed.adjudications.length}</strong><br>Rejected: ${fmtMoney(totRej,'GHS')}</div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Claims</th><th>Claims Amount</th><th>Collections</th><th>Rejected</th></tr></thead><tbody>${monthRows}</tbody></table></div>${importParsed.warnings.length?`<p class="err-box">${importParsed.warnings.join('<br>')}</p>`:''}<p class="muted">If totals look right, tap Confirm Import below. If not, re-select files — nothing is saved until you Confirm.</p></div>`;
+    $('#importActions').style.display='block';
+    $('#cancelImportBtn').onclick=()=>{ importParsed={claims:[],collections:[],adjudications:[],customers:new Map(),warnings:[]}; $('#importPreview').innerHTML=''; $('#importActions').style.display='none'; input.value=''; };
+    $('#confirmImportBtn').onclick=async ()=>{
+      if(!confirm('Import ' + importParsed.claims.length + ' claims + ' + importParsed.collections.length + ' collections + ' + importParsed.adjudications.length + ' adjudications? This cannot be undone in one tap. Continue?')) return;
+      $('#confirmImportBtn').textContent='Importing… please wait, do not close';
+      $('#confirmImportBtn').disabled=true;
+      try{
+        await doImportSave();
+        alert('Import complete! Go to Dashboard to see totals.');
+        await view('dashboard');
+      }catch(err2){ alert('Import stopped: ' + err2.message); $('#confirmImportBtn').textContent='✅ Confirm Import — Save to App'; $('#confirmImportBtn').disabled=false; }
+    };
+  };
+}
+async function doImportSave(){
+  const branchMap={};
+  for(const bName of IMPORT_BRANCHES){
+    let res1 = await supabaseClient.from('branches').select('*').ilike('name', bName).maybeSingle();
+    let ex = res1.data;
+    if(!ex){
+      const resIns = await supabaseClient.from('branches').insert({name: bName.split(' ').map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' '), code: bName.slice(0,4), location: bName}).select().single();
+      ex=resIns.data;
+    }
+    branchMap[bName]=ex.id;
+  }
+  const custMap={};
+  const allCust = [...new Map([...importParsed.claims, ...importParsed.collections, ...importParsed.adjudications].map(x=>[x.customer.toLowerCase(), x])).values()];
+  for(const c of allCust){
+    const clean = cleanName(c.customer);
+    let resC = await supabaseClient.from('customers').select('*').ilike('name', clean).maybeSingle();
+    let ex = resC.data;
+    if(!ex){
+      const code = clean.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8) || 'CUST';
+      const resIns = await supabaseClient.from('customers').insert({code: code + '-' + Math.floor(Math.random()*1000), name: clean, category: c.category||'Corporate', currency:'GHS', opening_balance:0, credit_days:30}).select().single();
+      if(resIns['err'+'or']) throw resIns['err'+'or'];
+      ex=resIns.data;
+    }
+    custMap[clean.toLowerCase()]=ex.id;
+  }
+  for(let i=0;i<importParsed.claims.length;i+=100){
+    const batch = importParsed.claims.slice(i,i+100).map(c=>{
+      const branchId = branchMap[c.branch.toUpperCase()];
+      const custId = custMap[cleanName(c.customer).toLowerCase()];
+      return {branch_id:branchId, customer_id:custId, claim_month: c.month+'-01', reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}-${c.branch.toUpperCase().replace(/[^A-Z0-9]/g,'')}`, submitted_at: c.month+'-15', amount: Number(c.amount), status:'Submitted', notes: `Imported from Summary file. Attendance: ${c.attendance||0}`, created_by: currentUser.id};
+    });
+    const res = await supabaseClient.from('claims').insert(batch);
+    if(res['err'+'or']) throw res['err'+'or'];
+  }
+  for(let i=0;i<importParsed.collections.length;i+=100){
+    const batch = importParsed.collections.slice(i,i+100).map(c=>{
+      const custId = custMap[cleanName(c.customer).toLowerCase()];
+      const parts = c.month.split('-').map(Number);
+      const lastDay = new Date(parts[0], parts[1], 0).getDate();
+      const dateStr = `${c.month}-${String(lastDay).padStart(2,'0')}`;
+      return {branch_id:null, customer_id:custId, received_at: dateStr, amount: Number(c.amount), method:'BANK_TRANSFER', reference: `COLL-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, notes:'Imported from Collections file - Received', created_by: currentUser.id};
+    });
+    const res = await supabaseClient.from('collections').insert(batch);
+    if(res['err'+'or']) throw res['err'+'or'];
+  }
+  for(let i=0;i<importParsed.adjudications.length;i+=100){
+    const batch = importParsed.adjudications.slice(i,i+100).map(c=>{
+      const custId = custMap[cleanName(c.customer).toLowerCase()];
+      const parts = c.month.split('-').map(Number);
+      const lastDay = new Date(parts[0], parts[1], 0).getDate();
+      const dateStr = `${c.month}-${String(lastDay).padStart(2,'0')}`;
+      return {branch_id: null, customer_id:custId, claim_reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, claim_month: c.month+'-01', submitted_at: c.month+'-15', claimed_amount: Number(c.claimed||0), rejected_amount: Number(c.rejected), reason:'Per Collections file', adjudicated_at: dateStr, created_by: currentUser.id};
+    });
+    let res = await supabaseClient.from('adjudications').insert(batch);
+    if(res['err'+'or']){
+      const batch2 = batch.map(b=>{ const {branch_id, ...rest}=b; return rest; });
+      const r2 = await supabaseClient.from('adjudications').insert(batch2);
+      if(r2['err'+'or']) throw r2['err'+'or'];
+    }
+  }
+  await logAudit(`IMPORTED ${importParsed.claims.length} claims, ${importParsed.collections.length} collections, ${importParsed.adjudications.length} adjudications from Excel by ${profile.full_name}`,'import','bulk');
 }
 init();
