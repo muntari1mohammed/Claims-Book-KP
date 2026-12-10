@@ -7,6 +7,8 @@ const DEFAULT_URL = "https://eonrqjwyfrsiddkfheea.supabase.co";
 const DEFAULT_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk";
 let supabaseClient, session, currentUser, profile, currentView='dashboard', customersCache=[], branchesCache=[];
 let config = null;
+let chartInstances = [];
+function destroyCharts(){ chartInstances.forEach(c=>{ try{c.destroy();}catch{} }); chartInstances=[]; }
 function show(id){
   for(const x of ['setup','login','workspace']) { const el = $('#'+x); if(el) el.hidden = x!==id; }
   if(id==='workspace'){ document.body.classList.remove('auth-mode'); }
@@ -41,7 +43,7 @@ async function enterWorkspace(){
  $('#logout').hidden=false;show('workspace');loadLogo();await view('dashboard');
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));view(b.dataset.view)});
-function page(title,sub,html){$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;$('#content').innerHTML=html;}
+function page(title,sub,html){destroyCharts();$('#pageTitle').textContent=title;$('#pageSub').textContent=sub;$('#content').innerHTML=html;}
 async function getCustomers(){const {data,err}=await supabaseClient.from('customers').select('*').eq('active',true).order('name');if(err)throw err;customersCache=data||[];return customersCache;}
 async function getBranches(){const {data,err}=await supabaseClient.from('branches').select('*').eq('active',true).order('name');if(err){branchesCache=[];return [];}branchesCache=data||[];return branchesCache;}
 async function view(name){currentView=name;$('#content').innerHTML='<div class="panel">Loading records…</div>';try{
@@ -61,7 +63,7 @@ async function view(name){currentView=name;$('#content').innerHTML='<div class="
  if(name==='users') return await usersView();
  }catch(err){$('#content').innerHTML=`<div class="panel err-box">${escapeHtml(err.message||'Unable to load records')}</div>`;}}
 async function dashboard(){
- const [cs,cl,co,br,ad]=await Promise.all([getCustomers(),supabaseClient.from('claims').select('id,amount,status,customer_id,branch_id'),supabaseClient.from('collections').select('id,amount,customer_id,branch_id'),getBranches(),supabaseClient.from('adjudications').select('id,claimed_amount,rejected_amount')]);
+ const [cs,cl,co,br,ad]=await Promise.all([getCustomers(),supabaseClient.from('claims').select('id,amount,status,customer_id,branch_id,claim_month,submitted_at'),supabaseClient.from('collections').select('id,amount,customer_id,branch_id,received_at'),getBranches(),supabaseClient.from('adjudications').select('id,claimed_amount,rejected_amount')]);
  if(cl.err)throw cl.err;if(co.err)throw co.err;
  const claims=cl.data||[],cols=co.data||[];
  const totalClaims=claims.reduce((s,x)=>s+Number(x.amount),0),totalCollected=cols.reduce((s,x)=>s+Number(x.amount),0);
@@ -71,7 +73,34 @@ async function dashboard(){
    const col = cols.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0);
    return `<tr><td>${escapeHtml(b.name)}</td><td>${fmtMoney(c,'GHS')}</td><td>${fmtMoney(col,'GHS')}</td><td><b>${fmtMoney(c-col,'GHS')}</b></td></tr>`;
  }).join('');
- page('Dashboard','A shared view of your company’s customer accounts',`<div class="grid"><div class="card"><small>Active customers</small><strong>${cs.length}</strong></div><div class="card"><small>Branches / Units</small><strong>${br.length}</strong></div><div class="card"><small>Claims registered</small><strong>${claims.length}</strong></div><div class="card"><small>Collections recorded</small><strong>${cols.length}</strong></div><div class="card"><small>Total Rejected (Adjudication)</small><strong style="color:#b91c1c">${fmtMoney(totalRejected,'GHS')}</strong></div></div><div class="panel"><h2>Welcome, ${escapeHtml(profile.full_name)}</h2><p>All active staff accounts share the same customer, claim and collection records.</p><div class="two-col"><div><span class="muted">Total claims entered</span><h2>${Number(totalClaims).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div><div><span class="muted">Total collections entered</span><h2>${Number(totalCollected).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div></div></div><div class="panel"><h2>By Branch / Unit</h2><div class="table-wrap"><table><thead><tr><th>Branch</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${byBranch || '<tr><td colspan="4" class="empty">No branches yet</td></tr>'}</tbody></table></div></div>`);
+ page('Dashboard','A shared view of your company’s customer accounts',`<div class="grid"><div class="card"><small>Active customers</small><strong>${cs.length}</strong></div><div class="card"><small>Branches / Units</small><strong>${br.length}</strong></div><div class="card"><small>Claims registered</small><strong>${claims.length}</strong></div><div class="card"><small>Collections recorded</small><strong>${cols.length}</strong></div><div class="card"><small>Total Rejected (Adjudication)</small><strong style="color:#b91c1c">${fmtMoney(totalRejected,'GHS')}</strong></div></div>
+ <div class="chart-grid">
+   <div class="panel"><h2>Claims vs Collections — Last 6 Months</h2><div class="chart-box"><canvas id="chartMonthly"></canvas></div></div>
+   <div class="panel"><h2>Outstanding by Category</h2><div class="chart-box-small"><canvas id="chartCategory"></canvas></div></div>
+ </div>
+ <div class="panel"><h2>Claims by Branch / Unit</h2><div class="chart-box" style="height:240px"><canvas id="chartBranch"></canvas></div></div>
+ <div class="panel"><h2>Welcome, ${escapeHtml(profile.full_name)}</h2><p>All active staff accounts share the same customer, claim and collection records.</p><div class="two-col"><div><span class="muted">Total claims entered</span><h2>${Number(totalClaims).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div><div><span class="muted">Total collections entered</span><h2>${Number(totalCollected).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div></div></div><div class="panel"><h2>By Branch / Unit</h2><div class="table-wrap"><table><thead><tr><th>Branch</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${byBranch || '<tr><td colspan="4" class="empty">No branches yet</td></tr>'}</tbody></table></div></div>`);
+ // --- Build chart data ---
+ const months=[]; const now=new Date(); for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(), now.getMonth()-i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }
+ const monthLabels=months.map(m=>{ const [y,mo]=m.split('-'); return new Date(Number(y),Number(mo)-1,1).toLocaleString('en',{month:'short',year:'2-digit'}); });
+ const claimsByMonth=months.map(mo=>claims.filter(x=>String(x.claim_month||x.submitted_at||'').slice(0,7)===mo).reduce((s,x)=>s+Number(x.amount),0));
+ const colsByMonth=months.map(mo=>cols.filter(x=>String(x.received_at||'').slice(0,7)===mo).reduce((s,x)=>s+Number(x.amount),0));
+ const catMap={}; cs.forEach(c=>catMap[c.id]=c.category||'Corporate');
+ const catTotals={Corporate:0,'Private Health Insurance':0,NHIS:0};
+ cs.forEach(c=>{
+   const cat=c.category||'Corporate';
+   const cl=claims.filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);
+   const co2=cols.filter(x=>x.customer_id===c.id).reduce((s,x)=>s+Number(x.amount),0);
+   const bal=Number(c.opening_balance||0)+cl-co2;
+   if(catTotals[cat]!==undefined) catTotals[cat]+=Math.max(0,bal); else catTotals[cat]=Math.max(0,bal);
+ });
+ const branchLabels=br.map(b=>b.name);
+ const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
+ if(window.Chart){
+   const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,{type:'bar',data:{labels:monthLabels,datasets:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a',borderRadius:6},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488',borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
+   const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,{type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],datasets:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}}));
+   const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,{type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],datasets:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0d9488',borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}}));
+ }
 }
 function formPanel(title,fields,button='Save record'){return `<div class="panel"><h2>${title}</h2><form>${fields}<button>${button}</button><p class="form-message"></p></form></div>`;}
 function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
