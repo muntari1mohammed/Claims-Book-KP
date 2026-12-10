@@ -60,3 +60,8 @@ form button.ghost,.ghost{background:#fff;color:var(--navy);border:1px solid var(
 main{padding:16px}.grid{grid-template-columns:1fr 1fr}.two-col{grid-template-columns:1fr}.page-head{flex-direction:column}#content .panel form{grid-template-columns:1fr}.section-head{flex-direction:column;align-items:flex-start}
 }
 @media print{aside,.topbar,.page-head button,form button{display:none!important}main{padding:0}body{background:#fff}}
+/* Hide sidebar + topbar before login */
+body.auth-mode aside, body.auth-mode .topbar{display:none!important}
+body.auth-mode .layout{display:block}
+body.auth-mode main{padding:0;min-height:100vh;display:flex;align-items:flex-start;justify-content:center}
+body.auth-mode main section{width:100%}
