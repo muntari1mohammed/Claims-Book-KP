@@ -49,6 +49,8 @@ td{padding:12px;border-bottom:1px solid #f1f5f9}
 .section-head h2{margin:0}
 form button{background:var(--teal);color:#fff;border:0;padding:12px 18px;border-radius:10px;font-weight:700;margin-top:12px}
 form button.ghost,.ghost{background:#fff;color:var(--navy);border:1px solid var(--line);padding:8px 12px;border-radius:8px}
+.edit-btn{background:#fff;color:#0f2a4a;border:1px solid #0f2a4a;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.edit-banner{background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;padding:12px;margin-bottom:12px;font-size:14px}
 .form-message{font-size:13px;margin:10px 0 0}
 .success{color:var(--green)}
 .err-box{color:var(--red);font-size:13px;min-height:18px}
