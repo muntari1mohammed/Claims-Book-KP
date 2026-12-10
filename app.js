@@ -117,11 +117,11 @@ async function dashboard(){
  const branchLabels=br.map(b=>b.name);
  const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
  if(window.Chart){
-   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a'},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.dataset.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg1={type:'bar',data:{labels:monthLabels,[STRIPPED] GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,cfg1));
-   const cfg2={type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
+   const cfg2={type:'doughnut',data:{labels:['Corporate',[STRIPPED] Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,[STRIPPED] Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
    const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,cfg2));
-   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0f2a4a'}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'Claims: GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],[STRIPPED] GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,cfg3));
  }
 }
@@ -131,7 +131,10 @@ async function claimsView(){
  const [cs,br,claimRes] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('*,customers(name,code,currency,category),branches(name)').order('submitted_at',{ascending:false})]);
  const rows=claimRes.data||[]; if(claimRes.err)throw claimRes.err;
  const fields=`<label>Branch / Unit producing claim<select name="branch_id" required><option value="">Select Branch / Unit</option>${br.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('')}</select></label><label>Customer<select name="customer_id" required>${cs.map(x=>`<option value="${x.id}">${escapeHtml(x.name)} (${x.currency}) - ${escapeHtml(x.category||'Corporate')}</option>`).join('')}</select></label><label>Claim month<input name="claim_month" type="month" required></label><label>Claim reference<input name="reference" required></label><label>Submission date<input name="submitted_at" type="date" required></label><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Status<select name="status"><option>Submitted</option><option>Under review</option><option>Approved</option><option>Part-approved</option><option>Rejected</option><option>Paid</option></select></label><label>Notes<input name="notes"></label>`;
- page('Claims register','Register and track claims — Staff can edit claims. Every edit is logged in Audit Trail.',`${formPanel('Register a claim',fields,'Save claim')}<div class="section-head"><h2>Claims (${rows.length})</h2><input id="filter" class="search" placeholder="Search claims"></div><div id="claimTable">${claimTable(rows)}</div>`);
+ const uploadHtml = `<div class="panel" style="border:2px dashed #0d9488"><h2>📥 Upload Excel — Claims Register</h2><p class="muted">Accepted: <b>New Template</b> (NCHS_Claims_Template.xlsx) <b>AND</b> your old Excel files (Monthly Summary files + Collections file). New customers / branches are created automatically.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="downloadTemplateBtnClaims" class="ghost">📥 Download Template</button><input type="file" id="claimsUploadFiles" accept=".xlsx,.xls,.csv" multiple style="padding:10px;border:1px dashed #0f2a4a;border-radius:10px;flex:1;min-width:220px"></div><div id="claimsUploadPreview"></div><div id="claimsUploadActions" style="display:none;margin-top:12px"><button id="claimsConfirmBtn" class="btn-teal">✅ Confirm Upload — Create Claims</button> <button id="claimsCancelBtn" class="ghost">Cancel</button></div></div>`;
+ page('Claims register','Register and track claims — Staff can edit claims. Every edit is logged in Audit Trail.',`${uploadHtml}${formPanel('Register a claim',fields,'Save claim')}<div class="section-head"><h2>Claims (${rows.length})</h2><input id="filter" class="search" placeholder="Search claims"></div><div id="claimTable">${claimTable(rows)}</div>`);
+ const dlBtn = $('#downloadTemplateBtnClaims'); if(dlBtn) dlBtn.onclick=()=>downloadTemplate();
+ attachUploadHandler('claimsUploadFiles','claimsUploadPreview','claimsUploadActions','claimsConfirmBtn','claimsCancelBtn', async ()=>{ await claimsView(); });
  const form=$('#content form');
  form.onsubmit=async e=>{
    e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
@@ -542,7 +545,7 @@ async function claimsSummaryView(){
     render(f.mode, f.fromMonth, f.toMonth, f.customer_id, f.branch_id, f.category);
   };
 }
-// ===== IMPORT ENGINE =====
+// ===== IMPORT ENGINE - Template + Legacy - Shared by Claims Register + Import page =====
 const IMPORT_BRANCHES = ['ASHAIMAN','MEDICAL MALL','MICHEL CAMP','TEMA','AFENYO','ADJEI KOJO','TAKORADI'];
 const MONTH_MAP = {JANUARY:'2026-01',FEBRUARY:'2026-02',MARCH:'2026-03',APRIL:'2026-04',MAY:'2026-05',JUNE:'2026-06',JULY:'2026-07',AUGUST:'2026-08',SEPTEMBER:'2026-09',OCTOBER:'2026-10',NOVEMBER:'2026-11',DECEMBER:'2026-12'};
 let importParsed = {claims:[], collections:[], adjudications:[], customers:new Map(), warnings:[]};
@@ -564,6 +567,68 @@ function findHeaderRow(rows, needle){
   }
   return -1;
 }
+function downloadTemplate(){
+  const headers = ['Month','Customer Name','Category','Branch / Unit','Claimed Amount','Received Amount','Rejected Amount','Notes'];
+  const examples = [
+    ['2026-10','Acacia Health Insurance','Private Health Insurance','Ashaiman',37737.12,0,0,'Attendance 55'],
+    ['2026-10','Acacia Health Insurance','Private Health Insurance','Medical Mall',49393.84,0,0,'Attendance 64'],
+    ['2026-10','Cosmo Seafoods','Corporate','Tema',128448.14,120000,0,''],
+    ['2026-10','NHIS','NHIS','Ashaiman',187244.66,150000,0,''],
+    ['2026-10','Bank of Ghana','Corporate','Takoradi',130849.89,0,0,''],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...examples]);
+  ws['!cols'] = [{wch:10},{wch:32},{wch:24},{wch:16},{wch:16},{wch:16},{wch:16},{wch:20}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Claims_Upload');
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['NCHS CLAIMS UPLOAD TEMPLATE - INSTRUCTIONS'],
+    [''],
+    ['1. 1 row = 1 Customer + 1 Branch + 1 Month'],
+    ['2. Month format: YYYY-MM e.g. 2026-10'],
+    ['3. Category: Corporate / Private Health Insurance / NHIS'],
+    ['4. Branch: Ashaiman / Medical Mall / Michel Camp / Tema / Afenyo / Adjei Kojo / Takoradi / All Branches'],
+    ['5. Amounts: numbers only, 0 if none'],
+    ['6. New Customer? Just type a new name - app creates it automatically'],
+    ['7. New Branch? Just type it - app creates it automatically'],
+    ['8. Do NOT add total rows. Do NOT merge cells.'],
+    ['9. Upload in App > Claims Register > Upload Excel OR Import Excel > Select this file > Preview > Confirm'],
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Instructions');
+  XLSX.writeFile(wb, 'NCHS_Claims_Template.xlsx');
+}
+function parseTemplateSheet(rows, outClaims, outColls, outAdjs){
+  let hr=-1;
+  for(let i=0;i<Math.min(rows.length,10);i++){
+    const row = (rows[i]||[]).map(c=>String(c||'').toUpperCase());
+    if(row.some(c=>c.includes('CUSTOMER')) && row.some(c=>c.includes('MONTH'))) hr=i;
+  }
+  if(hr<0) return false;
+  const header = rows[hr]||[];
+  const colIdx = (needle)=>{
+    let idx=-1;
+    header.forEach((c,i)=>{ if(String(c||'').toUpperCase().includes(needle)) idx=i; });
+    return idx;
+  };
+  const cMonth=colIdx('MONTH'), cCust=colIdx('CUSTOMER'), cCat=colIdx('CATEGORY'), cBranch=colIdx('BRANCH'), cClaim=colIdx('CLAIMED'), cRecv=colIdx('RECEIVED'), cRej=colIdx('REJECTED'), cNotes=colIdx('NOTES');
+  if(cMonth<0||cCust<0) return false;
+  for(let r=hr+1;r<rows.length;r++){
+    const row=rows[r]||[];
+    const monthRaw = String(row[cMonth]||'').trim().slice(0,7);
+    const cust = cleanName(row[cCust]);
+    if(!monthRaw||!cust) continue;
+    if(!/202\d-\d\d/.test(monthRaw)) continue;
+    const cat = cleanName(row[cCat]||'Corporate');
+    const branch = cleanName(row[cBranch]||'All Branches');
+    const claimed = normNum(row[cClaim]);
+    const received = normNum(row[cRecv]);
+    const rejected = normNum(row[cRej]);
+    const notes = cleanName(row[cNotes]||'');
+    if(claimed>0) outClaims.push({customer:cust, category:cat, branch, month:monthRaw, amount:claimed, attendance:0, notes});
+    if(received!==0) outColls.push({customer:cust, category:cat, month:monthRaw, amount:received, branch, notes});
+    if(rejected!==0) outAdjs.push({customer:cust, category:cat, month:monthRaw, claimed, rejected, branch, notes});
+  }
+  return true;
+}
 function parseSummarySheet(rows, sheetName, month, outClaims){
   const upperSheet = String(sheetName||'').toUpperCase();
   if(upperSheet.includes('TAKORADI')){
@@ -583,6 +648,29 @@ function parseSummarySheet(rows, sheetName, month, outClaims){
     return;
   }
   if(upperSheet.includes('NHIS')){
+    let unitsRow=-1;
+    for(let i=0;i<Math.min(rows.length,10);i++){
+      const row = rows[i]||[];
+      if(row.some(c=>String(c||'').toUpperCase().includes('UNITS'))) unitsRow=i;
+    }
+    if(unitsRow>=0){
+      for(let r=unitsRow+1;r<rows.length;r++){
+        const row=rows[r]||[];
+        const unitName = cleanName(row[0]||row[1]||'');
+        if(!unitName) continue;
+        const upU = unitName.toUpperCase();
+        if(upU.includes('TOTAL')||upU.includes('GRAND')) continue;
+        let amt=0, qty=0;
+        for(let c=0;c<row.length;c++){
+          if(String(row[c]||'').toUpperCase()===upU) continue;
+          const n=normNum(row[c]);
+          if(n>0 && amt===0){ amt=n; qty=normNum(row[c+1]||0); break; }
+        }
+        const branch = IMPORT_BRANCHES.find(b=>upU.includes(b));
+        if(branch && amt>0) outClaims.push({customer:'NHIS', category:'NHIS', branch, month, amount:amt, attendance:qty});
+      }
+      return;
+    }
     const hr = findHeaderRow(rows,'ASHAIMAN');
     if(hr<0) return;
     const header = rows[hr]||[];
@@ -663,74 +751,102 @@ function parseCollectionsSheet(rows, outColls, outAdjs){
     });
   }
 }
+async function parseUploadFiles(files){
+  const parsed = {claims:[], collections:[], adjudications:[], warnings:[]};
+  for(const f of files){
+    try{
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, {type:'array'});
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const firstRows = XLSX.utils.sheet_to_json(firstSheet, {header:1, raw:true});
+      if(parseTemplateSheet(firstRows, parsed.claims, parsed.collections, parsed.adjudications)){
+        continue;
+      }
+      const isColl = f.name.toUpperCase().includes('COLLECTION') || f.name.toUpperCase().includes('CLAIMS_COLLECTION');
+      if(isColl){
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
+        parseCollectionsSheet(rows, parsed.collections, parsed.adjudications);
+      } else {
+        const month = monthFromFilename(f.name);
+        if(!month){ parsed.warnings.push(f.name + ' — month not found in filename, skipped. Use Template (Month column) or rename file to include month e.g. JANUARY_2026'); continue; }
+        for(const sn of wb.SheetNames){
+          if(sn.toUpperCase().includes('SUMMARY') && !sn.toUpperCase().includes('PRIVATE') && !sn.toUpperCase().includes('CORP') && !sn.toUpperCase().includes('NHIS')) continue;
+          const ws = wb.Sheets[sn];
+          const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
+          parseSummarySheet(rows, sn, month, parsed.claims);
+        }
+      }
+    }catch(err2){ parsed.warnings.push(f.name + ' — could not read: ' + err2.message); }
+  }
+  const seen = new Set(); const dedup=[];
+  parsed.claims.forEach(c=>{ const k=c.customer+'|'+c.branch+'|'+c.month+'|'+c.amount; if(!seen.has(k)){seen.add(k); dedup.push(c);} });
+  parsed.claims = dedup;
+  return parsed;
+}
+function renderUploadPreview(parsed, previewId){
+  const totClaims = parsed.claims.reduce((s,x)=>s+Number(x.amount),0);
+  const totColl = parsed.collections.reduce((s,x)=>s+Number(x.amount),0);
+  const totRej = parsed.adjudications.reduce((s,x)=>s+Number(x.rejected),0);
+  const custSet = new Set([...parsed.claims.map(x=>x.customer), ...parsed.collections.map(x=>x.customer), ...parsed.adjudications.map(x=>x.customer)]);
+  const byMonth = {};
+  parsed.claims.forEach(c=>{ byMonth[c.month]=(byMonth[c.month]||0)+Number(c.amount); });
+  const monthRows = Object.keys(byMonth).sort().map(m=>`<tr><td>${m}</td><td>${parsed.claims.filter(x=>x.month===m).length}</td><td>${fmtMoney(byMonth[m],'GHS')}</td><td>${fmtMoney(parsed.collections.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.amount),0),'GHS')}</td><td>${fmtMoney(parsed.adjudications.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.rejected),0),'GHS')}</td></tr>`).join('');
+  const el = document.getElementById(previewId);
+  if(el) el.innerHTML = `<div class="panel"><h2>Preview — Check before you Confirm</h2><div class="grid"><div class="card"><small>Customers found</small><strong>${custSet.size}</strong></div><div class="card"><small>Claims to create</small><strong>${parsed.claims.length}</strong><br>${fmtMoney(totClaims,'GHS')}</div><div class="card"><small>Collections to create</small><strong>${parsed.collections.length}</strong><br>${fmtMoney(totColl,'GHS')}</div><div class="card"><small>Adjudications to create</small><strong>${parsed.adjudications.length}</strong><br>Rejected: ${fmtMoney(totRej,'GHS')}</div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Claims</th><th>Claims Amount</th><th>Collections</th><th>Rejected</th></tr></thead><tbody>${monthRows||'<tr><td colspan="5" class="empty">No claims found — check template headers</td></tr>'}</tbody></table></div>${parsed.warnings.length?`<p class="err-box">${parsed.warnings.join('<br>')}</p>`:''}<p class="muted">If totals look right, tap Confirm below. Nothing is saved until you Confirm.</p></div>`;
+}
+function attachUploadHandler(inputId, previewId, actionsId, confirmId, cancelId, onDone){
+  const input = document.getElementById(inputId);
+  if(!input) return;
+  input.onchange = async (e)=>{
+    const files = Array.from(e.target.files||[]);
+    if(!files.length) return;
+    const previewEl = document.getElementById(previewId);
+    if(previewEl) previewEl.innerHTML = '<div class="panel">Reading files… please wait</div>';
+    importParsed = await parseUploadFiles(files);
+    importParsed.customers = new Map(); importParsed.warnings = importParsed.warnings||[];
+    renderUploadPreview(importParsed, previewId);
+    const actions = document.getElementById(actionsId); if(actions) actions.style.display='block';
+    const cancelBtn = document.getElementById(cancelId);
+    if(cancelBtn) cancelBtn.onclick=()=>{ importParsed={claims:[],collections:[],adjudications:[],customers:new Map(),warnings:[]}; if(previewEl) previewEl.innerHTML=''; if(actions) actions.style.display='none'; input.value=''; };
+    const confirmBtn = document.getElementById(confirmId);
+    if(confirmBtn) confirmBtn.onclick=async ()=>{
+      if(!confirm('Import ' + importParsed.claims.length + ' claims + ' + importParsed.collections.length + ' collections + ' + importParsed.adjudications.length + ' adjudications? This cannot be undone in one tap. Continue?')) return;
+      confirmBtn.textContent='Importing… please wait, do not close';
+      confirmBtn.disabled=true;
+      try{
+        await doImportSave();
+        alert('Import complete!');
+        if(onDone) await onDone();
+        else await view('dashboard');
+      }catch(err2){ alert('Import stopped: ' + err2.message); confirmBtn.textContent='✅ Confirm Upload — Create Claims'; confirmBtn.disabled=false; }
+    };
+  };
+}
 async function importView(){
   if(!isAdmin()){
     page('Import Excel','Only Admin can import — to protect your data',`<div class="panel"><p>Only an <b>Admin</b> account can import Excel files. Please sign in as Admin.</p></div>`);
     return;
   }
-  page('Import Excel','Load your 9 Monthly Summary files + 1 Collections file — preview first, then confirm',`<div class="panel"><h2>Step 1 — Select all 10 files</h2><p class="muted">Select the 9 files: JANUARY … SEPTEMBER Summary + the file named <b>CLAIMS_COLLECTION_DATA_FOR_UPLOAD.xlsx</b><br>Hold Ctrl (or Cmd) to select many files at once.</p><input type="file" id="importFiles" accept=".xlsx,.xls,.csv" multiple style="padding:12px;border:1px dashed #0f2a4a;border-radius:10px"><p class="muted">Rules: Summary files → Claims only. Collections file → Received = Collections, Rejected = Adjudication. Claimed in Collections file is ignored. Q1/Q2/Q3/Q4/Year totals ignored.</p><div id="importPreview"></div><div id="importActions" style="display:none;margin-top:12px"><button id="confirmImportBtn" class="btn-teal">✅ Confirm Import — Save to App</button> <button id="cancelImportBtn" class="ghost">Cancel</button></div></div><div class="panel"><h2>What will happen</h2><ul><li>Customers created automatically from company names</li><li>7 Branches created: Ashaiman, Medical Mall, Michel Camp, Tema, Afenyo, Adjei Kojo, Takoradi</li><li>Claims: 1 per Company + Branch + Month where amount &gt; 0</li><li>Collections: 1 per Customer + Month where Received ≠ 0, Branch = All Branches, Date = end of month</li><li>Adjudication: 1 per Customer + Month where Rejected ≠ 0</li><li>If you run import twice, it will create duplicates — import once only</li></ul></div>`);
-  const input = $('#importFiles');
-  input.onchange = async (e)=>{
-    const files = Array.from(e.target.files||[]);
-    if(!files.length) return;
-    $('#importPreview').innerHTML = '<div class="panel">Reading files… please wait</div>';
-    importParsed = {claims:[], collections:[], adjudications:[], customers:new Map(), warnings:[]};
-    for(const f of files){
-      try{
-        const buf = await f.arrayBuffer();
-        const wb = XLSX.read(buf, {type:'array'});
-        const isColl = f.name.toUpperCase().includes('COLLECTION') || f.name.toUpperCase().includes('CLAIMS_COLLECTION');
-        if(isColl){
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
-          parseCollectionsSheet(rows, importParsed.collections, importParsed.adjudications);
-        } else {
-          const month = monthFromFilename(f.name);
-          if(!month){ importParsed.warnings.push(f.name + ' — month not found in filename, skipped'); continue; }
-          for(const sn of wb.SheetNames){
-            if(sn.toUpperCase().includes('SUMMARY') && !sn.toUpperCase().includes('PRIVATE') && !sn.toUpperCase().includes('CORP') && !sn.toUpperCase().includes('NHIS')) continue;
-            const ws = wb.Sheets[sn];
-            const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true});
-            parseSummarySheet(rows, sn, month, importParsed.claims);
-          }
-        }
-      }catch(err2){ importParsed.warnings.push(f.name + ' — could not read: ' + err2.message); }
-    }
-    const seen = new Set(); const dedup=[];
-    importParsed.claims.forEach(c=>{ const k=c.customer+'|'+c.branch+'|'+c.month+'|'+c.amount; if(!seen.has(k)){seen.add(k); dedup.push(c);} });
-    importParsed.claims = dedup;
-    const totClaims = importParsed.claims.reduce((s,x)=>s+Number(x.amount),0);
-    const totColl = importParsed.collections.reduce((s,x)=>s+Number(x.amount),0);
-    const totRej = importParsed.adjudications.reduce((s,x)=>s+Number(x.rejected),0);
-    const custSet = new Set([...importParsed.claims.map(x=>x.customer), ...importParsed.collections.map(x=>x.customer), ...importParsed.adjudications.map(x=>x.customer)]);
-    const byMonth = {};
-    importParsed.claims.forEach(c=>{ byMonth[c.month]=(byMonth[c.month]||0)+Number(c.amount); });
-    const monthRows = Object.keys(byMonth).sort().map(m=>`<tr><td>${m}</td><td>${importParsed.claims.filter(x=>x.month===m).length}</td><td>${fmtMoney(byMonth[m],'GHS')}</td><td>${fmtMoney(importParsed.collections.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.amount),0),'GHS')}</td><td>${fmtMoney(importParsed.adjudications.filter(x=>x.month===m).reduce((s,y)=>s+Number(y.rejected),0),'GHS')}</td></tr>`).join('');
-    $('#importPreview').innerHTML = `<div class="panel"><h2>Preview — Check before you Confirm</h2><div class="grid"><div class="card"><small>Customers found</small><strong>${custSet.size}</strong></div><div class="card"><small>Claims to create</small><strong>${importParsed.claims.length}</strong><br>${fmtMoney(totClaims,'GHS')}</div><div class="card"><small>Collections to create</small><strong>${importParsed.collections.length}</strong><br>${fmtMoney(totColl,'GHS')}</div><div class="card"><small>Adjudications to create</small><strong>${importParsed.adjudications.length}</strong><br>Rejected: ${fmtMoney(totRej,'GHS')}</div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>Claims</th><th>Claims Amount</th><th>Collections</th><th>Rejected</th></tr></thead><tbody>${monthRows}</tbody></table></div>${importParsed.warnings.length?`<p class="err-box">${importParsed.warnings.join('<br>')}</p>`:''}<p class="muted">If totals look right, tap Confirm Import below. If not, re-select files — nothing is saved until you Confirm.</p></div>`;
-    $('#importActions').style.display='block';
-    $('#cancelImportBtn').onclick=()=>{ importParsed={claims:[],collections:[],adjudications:[],customers:new Map(),warnings:[]}; $('#importPreview').innerHTML=''; $('#importActions').style.display='none'; input.value=''; };
-    $('#confirmImportBtn').onclick=async ()=>{
-      if(!confirm('Import ' + importParsed.claims.length + ' claims + ' + importParsed.collections.length + ' collections + ' + importParsed.adjudications.length + ' adjudications? This cannot be undone in one tap. Continue?')) return;
-      $('#confirmImportBtn').textContent='Importing… please wait, do not close';
-      $('#confirmImportBtn').disabled=true;
-      try{
-        await doImportSave();
-        alert('Import complete! Go to Dashboard to see totals.');
-        await view('dashboard');
-      }catch(err2){ alert('Import stopped: ' + err2.message); $('#confirmImportBtn').textContent='✅ Confirm Import — Save to App'; $('#confirmImportBtn').disabled=false; }
-    };
-  };
+  page('Import Excel','Use the official Template — 1 file, every month',`<div class="panel"><h2>Step 0 — Download the Official Template (do once)</h2><p class="muted">Use this template every month. 1 row = 1 Customer + 1 Branch + 1 Month. New customers / branches are created automatically.</p><button id="downloadTemplateBtn" class="btn-teal">📥 Download NCHS_Claims_Template.xlsx</button><p class="muted">Columns: Month | Customer Name | Category | Branch / Unit | Claimed Amount | Received Amount | Rejected Amount | Notes</p></div><div class="panel"><h2>Step 1 — Upload Template File(s)</h2><p class="muted">Accepted: New Template AND your old Excel files (Monthly Summary + Collections). You can also upload from Claims Register.</p><input type="file" id="importFiles" accept=".xlsx,.xls,.csv" multiple style="padding:12px;border:1px dashed #0f2a4a;border-radius:10px"><div id="importPreview"></div><div id="importActions" style="display:none;margin-top:12px"><button id="confirmImportBtn" class="btn-teal">✅ Confirm Import — Save to App</button> <button id="cancelImportBtn" class="ghost">Cancel</button></div></div>`);
+  $('#downloadTemplateBtn').onclick = ()=> downloadTemplate();
+  attachUploadHandler('importFiles','importPreview','importActions','confirmImportBtn','cancelImportBtn', async ()=>{ await view('dashboard'); });
 }
 async function doImportSave(){
   const branchMap={};
-  for(const bName of IMPORT_BRANCHES){
+  const allBranchNames = new Set(IMPORT_BRANCHES);
+  [...importParsed.claims, ...importParsed.collections, ...importParsed.adjudications].forEach(x=>{ if(x.branch) allBranchNames.add(String(x.branch).toUpperCase().trim()); });
+  for(const bName of allBranchNames){
+    if(!bName || bName==='ALL BRANCHES') continue;
     let res1 = await supabaseClient.from('branches').select('*').ilike('name', bName).maybeSingle();
     let ex = res1.data;
     if(!ex){
-      const resIns = await supabaseClient.from('branches').insert({name: bName.split(' ').map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' '), code: bName.slice(0,4), location: bName}).select().single();
+      const title = bName.split(' ').map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(' ');
+      const resIns = await supabaseClient.from('branches').insert({name: title, code: bName.slice(0,4), location: title}).select().single();
       ex=resIns.data;
     }
     branchMap[bName]=ex.id;
+    branchMap[bName.toLowerCase()]=ex.id;
   }
   const custMap={};
   const allCust = [...new Map([...importParsed.claims, ...importParsed.collections, ...importParsed.adjudications].map(x=>[x.customer.toLowerCase(), x])).values()];
@@ -748,9 +864,10 @@ async function doImportSave(){
   }
   for(let i=0;i<importParsed.claims.length;i+=100){
     const batch = importParsed.claims.slice(i,i+100).map(c=>{
-      const branchId = branchMap[c.branch.toUpperCase()];
+      const bKey = String(c.branch||'').toUpperCase().trim();
+      const branchId = branchMap[bKey] || null;
       const custId = custMap[cleanName(c.customer).toLowerCase()];
-      return {branch_id:branchId, customer_id:custId, claim_month: c.month+'-01', reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}-${c.branch.toUpperCase().replace(/[^A-Z0-9]/g,'')}`, submitted_at: c.month+'-15', amount: Number(c.amount), status:'Submitted', notes: `Imported from Summary file. Attendance: ${c.attendance||0}`, created_by: currentUser.id};
+      return {branch_id:branchId, customer_id:custId, claim_month: c.month+'-01', reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}-${bKey.replace(/[^A-Z0-9]/g,'')}`, submitted_at: c.month+'-15', amount: Number(c.amount), status:'Submitted', notes: c.notes ? `Imported via Template. ${c.notes}` : `Imported via Template. Attendance: ${c.attendance||0}`, created_by: currentUser.id};
     });
     const res = await supabaseClient.from('claims').insert(batch);
     if(res['err'+'or']) throw res['err'+'or'];
@@ -761,7 +878,9 @@ async function doImportSave(){
       const parts = c.month.split('-').map(Number);
       const lastDay = new Date(parts[0], parts[1], 0).getDate();
       const dateStr = `${c.month}-${String(lastDay).padStart(2,'0')}`;
-      return {branch_id:null, customer_id:custId, received_at: dateStr, amount: Number(c.amount), method:'BANK_TRANSFER', reference: `COLL-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, notes:'Imported from Collections file - Received', created_by: currentUser.id};
+      const bKey = c.branch ? String(c.branch).toUpperCase().trim() : '';
+      const branchId = (bKey && bKey!=='ALL BRANCHES') ? (branchMap[bKey]||null) : null;
+      return {branch_id:branchId, customer_id:custId, received_at: dateStr, amount: Number(c.amount), method:'BANK_TRANSFER', reference: `COLL-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, notes: c.notes ? `Imported via Template. ${c.notes}` : 'Imported from Collections / Template - Received', created_by: currentUser.id};
     });
     const res = await supabaseClient.from('collections').insert(batch);
     if(res['err'+'or']) throw res['err'+'or'];
@@ -772,7 +891,9 @@ async function doImportSave(){
       const parts = c.month.split('-').map(Number);
       const lastDay = new Date(parts[0], parts[1], 0).getDate();
       const dateStr = `${c.month}-${String(lastDay).padStart(2,'0')}`;
-      return {branch_id: null, customer_id:custId, claim_reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, claim_month: c.month+'-01', submitted_at: c.month+'-15', claimed_amount: Number(c.claimed||0), rejected_amount: Number(c.rejected), reason:'Per Collections file', adjudicated_at: dateStr, created_by: currentUser.id};
+      const bKey = c.branch ? String(c.branch).toUpperCase().trim() : '';
+      const branchId = (bKey && bKey!=='ALL BRANCHES') ? (branchMap[bKey]||null) : null;
+      return {branch_id: branchId, customer_id:custId, claim_reference: `IMP-${c.month}-${cleanName(c.customer).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)}`, claim_month: c.month+'-01', submitted_at: c.month+'-15', claimed_amount: Number(c.claimed||0), rejected_amount: Number(c.rejected), reason:'Per Template / Collections file', adjudicated_at: dateStr, created_by: currentUser.id};
     });
     let res = await supabaseClient.from('adjudications').insert(batch);
     if(res['err'+'or']){
