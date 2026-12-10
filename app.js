@@ -42,8 +42,8 @@ async function getCustomers(){const {data,err}=await supabaseClient.from('custom
 async function getBranches(){const {data,err}=await supabaseClient.from('branches').select('*').eq('active',true).order('name');if(err){branchesCache=[];return [];}branchesCache=data||[];return branchesCache;}
 async function view(name){currentView=name;$('#content').innerHTML='<div class="panel">Loading records…</div>';try{
  if(name==='dashboard') return await dashboard();
- if(name==='customers') return await customersView();
- if(name==='branches') return await branchesView();
+ if(name==='customers') return await settingsView('customers');
+ if(name==='branches') return await settingsView('branches');
  if(name==='claims') return await claimsView();
  if(name==='collections') return await collectionsView();
  if(name==='adjudication') return await adjudicationView();
@@ -53,7 +53,7 @@ async function view(name){currentView=name;$('#content').innerHTML='<div class="
  if(name==='audit') return await auditView();
  if(name==='adjudicationReport') return await adjudicationReportView();
  if(name==='claimsSummary') return await claimsSummaryView();
- if(name==='settings') return await settingsView();
+ if(name==='settings') return await settingsView('company');
  if(name==='users') return await usersView();
  }catch(err){$('#content').innerHTML=`<div class="panel err-box">${escapeHtml(err.message||'Unable to load records')}</div>`;}}
 async function dashboard(){
@@ -70,19 +70,6 @@ async function dashboard(){
  page('Dashboard','A shared view of your company’s customer accounts',`<div class="grid"><div class="card"><small>Active customers</small><strong>${cs.length}</strong></div><div class="card"><small>Branches / Units</small><strong>${br.length}</strong></div><div class="card"><small>Claims registered</small><strong>${claims.length}</strong></div><div class="card"><small>Collections recorded</small><strong>${cols.length}</strong></div><div class="card"><small>Total Rejected (Adjudication)</small><strong style="color:#b91c1c">${fmtMoney(totalRejected,'GHS')}</strong></div></div><div class="panel"><h2>Welcome, ${escapeHtml(profile.full_name)}</h2><p>All active staff accounts share the same customer, claim and collection records.</p><div class="two-col"><div><span class="muted">Total claims entered</span><h2>${Number(totalClaims).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div><div><span class="muted">Total collections entered</span><h2>${Number(totalCollected).toLocaleString(undefined,{maximumFractionDigits:2})}</h2></div></div></div><div class="panel"><h2>By Branch / Unit</h2><div class="table-wrap"><table><thead><tr><th>Branch</th><th>Claims</th><th>Collections</th><th>Outstanding</th></tr></thead><tbody>${byBranch || '<tr><td colspan="4" class="empty">No branches yet</td></tr>'}</tbody></table></div></div>`);
 }
 function formPanel(title,fields,button='Save record'){return `<div class="panel"><h2>${title}</h2><form>${fields}<button>${button}</button><p class="form-message"></p></form></div>`;}
-async function branchesView(){
- const br = await getBranches();
- const fields=`<label>Branch / Unit name<input name="name" required placeholder="e.g. Ashaiman"></label><label>Code<input name="code" placeholder="e.g. ASH"></label><label>Location<input name="location" placeholder="e.g. Ashaiman"></label>`;
- page('Branches / Units','Branches that produce claims — under Settings',`${formPanel('Add a branch / unit',fields,'Save branch')}<h2 class="section-head">Branches (${br.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Location</th><th>Status</th></tr></thead><tbody>${br.map(x=>`<tr><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.code||'—')}</td><td>${escapeHtml(x.location||'—')}</td><td>${x.active?'Active':'Inactive'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No branches found</td></tr>'}</tbody></table></div>`);
- $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.name=f.name.trim();const {err}=await supabaseClient.from('branches').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await branchesView();};
-}
-async function customersView(){
- const cs=await getCustomers();
- const fields=`<label>Customer code<input name="code" required maxlength="40"></label><label>Customer name<input name="name" required></label><label>Category<select name="category"><option>Corporate</option><option>Private Health Insurance</option><option>NHIS</option></select></label><label>Contact person<input name="contact"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><label>Currency<select name="currency">${['GHS','USD','GBP','EUR','NGN','XOF'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Opening balance<input name="opening_balance" type="number" min="0" step="0.01" value="0"></label><label>Credit days<input name="credit_days" type="number" min="0" value="30"></label>`;
- page('Customers','Every active staff member can view the full customer register — under Settings',`${formPanel('Add a customer',fields,'Save customer')}<div class="section-head"><h2>Customer register (${cs.length})</h2><input id="filter" class="search" placeholder="Search customers"></div><div id="customerTable">${customerTable(cs)}</div>`);
- $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.opening_balance=Number(f.opening_balance);f.credit_days=Number(f.credit_days);f.code=f.code.trim();f.name=f.name.trim();const msg=e.target.querySelector('.form-message');const {err}=await supabaseClient.from('customers').insert(f);if(err){message(msg,err.message,true);return;}await customersView();};
- $('#filter').oninput=e=>$('#customerTable').innerHTML=customerTable(cs.filter(x=>(x.name+' '+x.code+' '+(x.phone||'')+' '+(x.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
-}
 function customerTable(cs){return `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Category</th><th>Contact</th><th>Phone</th><th>Currency</th><th>Opening balance</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${escapeHtml(x.code)}</td><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.category||'Corporate')}</td><td>${escapeHtml(x.contact||'—')}</td><td>${escapeHtml(x.phone||'—')}</td><td>${escapeHtml(x.currency)}</td><td>${fmtMoney(x.opening_balance,x.currency)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No customers found</td></tr>'}</tbody></table></div>`;}
 async function claimsView(){
  const [cs,br,claimRes] = await Promise.all([getCustomers(),getBranches(),supabaseClient.from('claims').select('*,customers(name,code,currency,category),branches(name)').order('submitted_at',{ascending:false})]);
@@ -229,27 +216,45 @@ function loadLogo(){
   }
   return {logo, name};
 }
-async function settingsView(){
+async function settingsView(tab='company'){
   const {logo, name} = loadLogo();
-  page('Company Settings','Logo, company name & setup — under Settings',`
-  <div class="panel"><h2>Company Logo & Name</h2>
-  <p class="muted">Logo is saved on this device/browser and will show on header, sidebar and Statement of Account. Upload once per device.</p>
-  <label>Company Name<input id="companyNameInput" value="${escapeHtml(name)}"></label>
-  <label>Upload Logo (PNG / JPG)<input id="logoInput" type="file" accept="image/*"></label>
-  <div style="margin:12px 0">${logo?`<img src="${logo}" style="max-height:100px">`:'<p class="muted">No logo uploaded yet</p>'}</div>
-  <button id="saveCompanyBtn">Save Company Details</button>
-  <button id="removeLogoBtn" class="ghost">Remove Logo</button>
-  <p class="form-message"></p>
-  </div>
-  <div class="panel"><h2>Quick Links</h2><p><button class="ghost" onclick="view('customers')">Go to Customers</button> <button class="ghost" onclick="view('branches')">Go to Branches</button> <button class="ghost" onclick="view('users')">Go to Staff</button></p></div>`);
-  $('#logoInput').onchange=e=>{
-    const file=e.target.files[0]; if(!file) return;
-    const reader=new FileReader();
-    reader.onload=()=>{ localStorage.setItem('cb_company_logo', reader.result); loadLogo(); settingsView(); };
-    reader.readAsDataURL(file);
-  };
-  $('#saveCompanyBtn').onclick=()=>{ localStorage.setItem('cb_company_name', $('#companyNameInput').value.trim()||'NEW CRYSTAL HEALTH SERVICES LTD.'); alert('Saved'); loadLogo(); };
-  $('#removeLogoBtn').onclick=()=>{ localStorage.removeItem('cb_company_logo'); loadLogo(); settingsView(); };
+  const tabBtn = (key,label)=>`<button class="ghost settings-tab ${tab===key?'active-tab':''}" data-tab="${key}" style="${tab===key?'background:#0f2a4a;color:#fff;border-color:#0f2a4a':''}">${label}</button>`;
+  const tabsHtml = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${tabBtn('company','🏢 Company Details')}${tabBtn('customers','👥 Customers')}${tabBtn('branches','🏢 Branches / Units')}</div>`;
+  if(tab==='company'){
+    page('Company Settings','Logo, company name, customers & branches — all in one place',`${tabsHtml}
+    <div class="panel"><h2>Company Logo & Name</h2>
+    <p class="muted">Logo is saved on this device/browser and will show on header, sidebar and Statement of Account. Upload once per device.</p>
+    <label>Company Name<input id="companyNameInput" value="${escapeHtml(name)}"></label>
+    <label>Upload Logo (PNG / JPG)<input id="logoInput" type="file" accept="image/*"></label>
+    <div style="margin:12px 0">${logo?`<img src="${logo}" style="max-height:100px">`:'<p class="muted">No logo uploaded yet</p>'}</div>
+    <button id="saveCompanyBtn">Save Company Details</button>
+    <button id="removeLogoBtn" class="ghost">Remove Logo</button>
+    <p class="form-message"></p>
+    </div>
+    <div class="panel"><h2>Quick Links</h2><p><button class="ghost" onclick="settingsView('company')">Go to Company</button> <button class="ghost" onclick="settingsView('customers')">Go to Customers</button> <button class="ghost" onclick="settingsView('branches')">Go to Branches</button> <button class="ghost" onclick="view('users')">Go to Staff</button></p></div>`);
+    document.querySelectorAll('.settings-tab').forEach(b=>b.onclick=()=>settingsView(b.dataset.tab));
+    $('#logoInput').onchange=e=>{const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ localStorage.setItem('cb_company_logo', reader.result); loadLogo(); settingsView('company'); }; reader.readAsDataURL(file); };
+    $('#saveCompanyBtn').onclick=()=>{ localStorage.setItem('cb_company_name', $('#companyNameInput').value.trim()||'NEW CRYSTAL HEALTH SERVICES LTD.'); alert('Saved'); loadLogo(); };
+    $('#removeLogoBtn').onclick=()=>{ localStorage.removeItem('cb_company_logo'); loadLogo(); settingsView('company'); };
+    return;
+  }
+  if(tab==='customers'){
+    const cs=await getCustomers();
+    const fields=`<label>Customer code<input name="code" required maxlength="40"></label><label>Customer name<input name="name" required></label><label>Category<select name="category"><option>Corporate</option><option>Private Health Insurance</option><option>NHIS</option></select></label><label>Contact person<input name="contact"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><label>Currency<select name="currency">${['GHS','USD','GBP','EUR','NGN','XOF'].map(x=>`<option>${x}</option>`).join('')}</select></label><label>Opening balance<input name="opening_balance" type="number" min="0" step="0.01" value="0"></label><label>Credit days<input name="credit_days" type="number" min="0" value="30"></label>`;
+    page('Company Settings','Customers are now managed inside Company Settings',`${tabsHtml}${formPanel('Add a customer',fields,'Save customer')}<div class="section-head"><h2>Customer register (${cs.length})</h2><input id="filter" class="search" placeholder="Search customers"></div><div id="customerTable">${customerTable(cs)}</div>`);
+    document.querySelectorAll('.settings-tab').forEach(b=>b.onclick=()=>settingsView(b.dataset.tab));
+    $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.opening_balance=Number(f.opening_balance);f.credit_days=Number(f.credit_days);f.code=f.code.trim();f.name=f.name.trim();const msg=e.target.querySelector('.form-message');const {err}=await supabaseClient.from('customers').insert(f);if(err){message(msg,err.message,true);return;}await settingsView('customers');};
+    $('#filter').oninput=e=>$('#customerTable').innerHTML=customerTable(cs.filter(x=>(x.name+' '+x.code+' '+(x.phone||'')+' '+(x.category||'')).toLowerCase().includes(e.target.value.toLowerCase())));
+    return;
+  }
+  if(tab==='branches'){
+    const br=await getBranches();
+    const fields=`<label>Branch / Unit name<input name="name" required placeholder="e.g. Ashaiman"></label><label>Code<input name="code" placeholder="e.g. ASH"></label><label>Location<input name="location" placeholder="e.g. Ashaiman"></label>`;
+    page('Company Settings','Branches / Units are now managed inside Company Settings',`${tabsHtml}${formPanel('Add a branch / unit',fields,'Save branch')}<h2 class="section-head">Branches (${br.length})</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Location</th><th>Status</th></tr></thead><tbody>${br.map(x=>`<tr><td><b>${escapeHtml(x.name)}</b></td><td>${escapeHtml(x.code||'—')}</td><td>${escapeHtml(x.location||'—')}</td><td>${x.active?'Active':'Inactive'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No branches found</td></tr>'}</tbody></table></div>`);
+    document.querySelectorAll('.settings-tab').forEach(b=>b.onclick=()=>settingsView(b.dataset.tab));
+    $('#content form').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.name=f.name.trim();const {err}=await supabaseClient.from('branches').insert(f);if(err){message(e.target.querySelector('.form-message'),err.message,true);return;}await settingsView('branches');};
+    return;
+  }
 }
 async function ageingView(){
   const [cs, claimRes2] = await Promise.all([getCustomers(), supabaseClient.from('claims').select('customer_id,amount,submitted_at,claim_month').order('submitted_at')]);
