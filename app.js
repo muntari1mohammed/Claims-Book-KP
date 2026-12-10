@@ -7,7 +7,11 @@ const DEFAULT_URL = "https://eonrqjwyfrsiddkfheea.supabase.co";
 const DEFAULT_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk";
 let supabaseClient, session, currentUser, profile, currentView='dashboard', customersCache=[], branchesCache=[];
 let config = null;
-function show(id){ for(const x of ['setup','login','workspace']) { const el = $('#'+x); if(el) el.hidden = x!==id; } }
+function show(id){
+  for(const x of ['setup','login','workspace']) { const el = $('#'+x); if(el) el.hidden = x!==id; }
+  if(id==='workspace'){ document.body.classList.remove('auth-mode'); }
+  else { document.body.classList.add('auth-mode'); }
+}
 function message(el, text, isErr=false){el.textContent=text;el.className=isErr?'err-box':'success';}
 async function connect(url,key){
  config={url,key}; localStorage.setItem('cb_supabase_config',JSON.stringify(config));
