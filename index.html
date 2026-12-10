@@ -5,44 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Claims Book — New Crystal Health Services</title>
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <header class="topbar">
   <button id="menuBtn" aria-label="Menu">☰</button>
-  <div class="brand"><span class="brand-mark">NC</span><span>NEW CRYSTAL</span></div>
-  <span class="top-currency">Claims Book</span>
+  <div class="brand"><img id="companyLogo" alt="" style="display:none"><span>NEW CRYSTAL</span></div>
+  <span id="who" class="who"></span>
 </header>
-
 <div class="layout">
   <aside id="sidebar">
     <div class="side-brand">
-      <div class="logo-circle">NC</div>
-      <div><strong>NEW CRYSTAL</strong><span>Health Services Ltd.</span></div>
+      <img id="sidebarLogo" alt="" style="display:none">
+      <div id="sidebarLogoText"><div class="logo-circle">NC</div><div><strong>NEW CRYSTAL</strong><span>Health Services Ltd.</span></div></div>
     </div>
     <nav>
       <p class="nav-label">MAIN</p>
-      <button class="nav-item active" data-page="dashboard">📊 Dashboard</button>
-      <button class="nav-item" data-page="customers">👥 Customers</button>
-      <button class="nav-item" data-page="claims">📝 Claims Register</button>
-      <button class="nav-item" data-page="collections">💰 Collections & Receipts</button>
+      <button data-view="dashboard" class="active">📊 Dashboard</button>
+      <button data-view="customers">👥 Customers</button>
+      <button data-view="branches">🏢 Branches / Units</button>
+      <button data-view="claims">📝 Claims Register</button>
+      <button data-view="collections">💰 Collections & Receipts</button>
+      <button data-view="adjudication">⚖️ Adjudication</button>
       <p class="nav-label">REPORTS</p>
-      <button class="nav-item" data-page="reports">📈 Reports & Ageing</button>
+      <button data-view="reports">📈 Receivables Report</button>
+      <button data-view="statement">🧾 Statement of Account</button>
+      <button data-view="ageing">⏳ Ageing Analysis</button>
+      <button data-view="adjudicationReport">📋 Adjudication Report</button>
+      <button data-view="claimsSummary">📅 Claims Summary per Month</button>
+      <button data-view="audit" id="auditNav" hidden>🔍 Audit Trail</button>
+      <p class="nav-label">SETTINGS</p>
+      <button data-view="settings">⚙️ Company Settings</button>
+      <button data-view="users" id="usersNav" hidden>👤 Staff Accounts</button>
     </nav>
     <div class="side-foot">
-      <button id="exportBtn" class="btn btn-teal btn-block">⬇ Backup data</button>
-      <button id="importBtn" class="btn btn-ghost btn-block">⬆ Restore backup</button>
-      <input type="file" id="importFile" accept=".json" hidden>
-      <p class="side-note">Saved in this browser only.<br>Backup regularly.</p>
+      <span id="rolePill" class="pill">Staff</span>
+      <button id="logout" class="logout" hidden>Log out</button>
     </div>
   </aside>
-
-  <main id="main"></main>
+  <main>
+    <section id="setup" hidden>
+      <div class="auth-card"><h1>Connect Supabase</h1><p class="muted">Enter your Supabase URL and Key once.</p>
+      <form id="setupForm"><label>Supabase URL<input name="url" required></label><label>Supabase Key<input name="key" required></label><button class="btn-primary">Connect</button></form></div>
+    </section>
+    <section id="login" hidden>
+      <div class="auth-card"><div class="auth-logo">NC</div><h1>Welcome back</h1><p class="muted">Sign in to Claims Book</p>
+      <form id="loginForm"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><p id="loginError" class="err-box"></p><button class="btn-primary">Sign in →</button></form></div>
+    </section>
+    <section id="workspace" hidden>
+      <div class="page-head"><div><h1 id="pageTitle">Dashboard</h1><p id="pageSub" class="muted"></p></div><button class="btn-teal" onclick="view('claims')">+ New Claim</button></div>
+      <div id="content"></div>
+    </section>
+  </main>
 </div>
-<div id="toast"></div>
 <script src="app.js"></script>
 <script>
 document.getElementById('menuBtn').onclick=()=>{document.getElementById('sidebar').classList.toggle('open');};
-document.addEventListener('click',e=>{if(e.target.closest('[data-page]'))document.getElementById('sidebar').classList.remove('open');});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.getElementById('sidebar').classList.remove('open');});
 </script>
 </body>
 </html>
