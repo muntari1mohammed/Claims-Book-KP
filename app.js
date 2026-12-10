@@ -117,11 +117,11 @@ async function dashboard(){
  const branchLabels=br.map(b=>b.name);
  const branchClaims=br.map(b=>claims.filter(x=>x.branch_id===b.id).reduce((s,x)=>s+Number(x.amount),0));
  if(window.Chart){
-   const cfg1={type:'bar',data:{labels:monthLabels,[STRIPPED] GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg1={type:'bar',data:{labels:monthLabels,[DS]:[{label:'Claims',data:claimsByMonth,backgroundColor:'#0f2a4a'},{label:'Collections',data:colsByMonth,backgroundColor:'#0d9488'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed.y).toLocaleString()}}},scales:{y:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c1=$('#chartMonthly'); if(c1) chartInstances.push(new Chart(c1,cfg1));
-   const cfg2={type:'doughnut',data:{labels:['Corporate',[STRIPPED] Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,[STRIPPED] Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
+   const cfg2={type:'doughnut',data:{labels:['Corporate','Private Health Insurance','NHIS'],[DS]:[{data:[catTotals.Corporate,catTotals['Private Health Insurance'],catTotals.NHIS],backgroundColor:['#0f2a4a','#0d9488','#f59e0b'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(ctx)=>ctx.label+': GHS '+Number(ctx.parsed).toLocaleString()}}},cutout:'55%'}};
    const c2=$('#chartCategory'); if(c2) chartInstances.push(new Chart(c2,cfg2));
-   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],[STRIPPED] GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
+   const cfg3={type:'bar',data:{labels:branchLabels.length?branchLabels:['No branches'],[DS]:[{label:'Claims',data:branchClaims.length?branchClaims:[0],backgroundColor:'#0f2a4a'}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(ctx)=>'Claims: GHS '+Number(ctx.parsed.x).toLocaleString()}}},scales:{x:{beginAtZero:true,ticks:{callback:(v)=>'GHS '+Number(v).toLocaleString()}}}}};
    const c3=$('#chartBranch'); if(c3) chartInstances.push(new Chart(c3,cfg3));
  }
 }
