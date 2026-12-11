@@ -6,6 +6,7 @@
 <title>New Crystal Health Services - Claims Book KP</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#f3f5f7;color:#1a1a1a}
@@ -23,7 +24,7 @@ main{margin-left:240px;padding:18px;max-width:1200px}
 .chart-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
 .chart-box{height:260px}.chart-box-small{height:260px}
 label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
-input,select{width:100%;padding:11px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:14px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:14px}
 button{cursor:pointer} .primary{background:#0f2a4a;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-weight:700}
 .ghost{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:9px 14px}
 .btn-teal{background:#0d9488;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-weight:700}
@@ -54,6 +55,10 @@ body.auth-mode .sidebar, body.auth-mode main{display:none}
 <button data-view="claims">📋 Claims Register</button>
 <button data-view="collections">💰 Collections & Receipts</button>
 <button data-view="adjudication">✅ Adjudication</button>
+<div class="sec">AI VET</div>
+<button data-view="rules">📖 Insurer Rules + Upload</button>
+<button data-view="vet">🔍 AI Vet Claim</button>
+<button data-view="aiSettings">🤖 AI Settings</button>
 <div class="sec">REPORTS</div>
 <button data-view="reports">📈 Receivables Report</button>
 <button data-view="statement">🧾 Statement of Account</button>
@@ -70,6 +75,6 @@ body.auth-mode .sidebar, body.auth-mode main{display:none}
 <div id="login"><div class="login-wrap"><div class="panel login-card"><h2>New Crystal Health Services</h2><p class="muted">Claims Book KP — Sign in</p><form id="loginForm"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button class="primary" type="submit" style="width:100%">Log In</button><p id="loginError" class="err-box" style="display:none"></p></form></div></div></div>
 <div id="workspace" hidden><h1 id="pageTitle">Dashboard</h1><p id="pageSub" class="muted"></p><div id="content"></div><div id="receiptArea"></div></div>
 </main>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
