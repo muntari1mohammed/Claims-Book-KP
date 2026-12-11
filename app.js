@@ -1,6 +1,7 @@
-// ================= NCHS CLAIMS APP - FULL app.js v28 - COMPLETE =================
+// ================= NCHS CLAIMS APP - FULL app.js v29 - COMPLETE - FIXED =================
 // Dashboard + Claims Register + Insurer Rules + UPLOAD Exclusion List + Gemini Free AI Vet + Staff Accounts + AI Settings
 // Vet format: Claim No | Items | Issues | Recommendation + Amount - NO long comments
+// FIXED v29: Supabase URL correct + Publishable Key inside + PDF reader syntax fixed (was causing Loading stuck)
 
 const SUPABASE_URL = "https://eonrqjwyfrsiddkfheea.supabase.co";
 const SUPABASE_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk";
@@ -115,8 +116,24 @@ async function rulesView(){
 }
 async function readFileText(file){
   const name=file.name.toLowerCase();
-  if(name.endsWith('.pdf')){ const buf=await file.arrayBuffer(); const pdf=await pdfjsLib.getDocument({data:[STRIPPED] let out=''; for(let i=1;i<=pdf.numPages;i++){ const p=await pdf.getPage(i); const tc=await p.getTextContent(); out+=tc.items.map(it=>it.str).join(' ')+'\n'; } return out.slice(0,20000); }
-  if(name.endsWith('.xlsx')||name.endsWith('.xls')){ const buf=await file.arrayBuffer(); const wb=XLSX.read(buf,{type:'array'}); let out=''; wb.SheetNames.forEach(sn=>{ out+=`Sheet ${sn}:\n`+XLSX.utils.sheet_to_csv(wb.Sheets[sn])+'\n'; }); return out.slice(0,20000); }
+  if(name.endsWith('.pdf')){
+    const buf=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data: buf}).promise;
+    let out='';
+    for(let i=1;i<=pdf.numPages;i++){
+      const p=await pdf.getPage(i);
+      const tc=await p.getTextContent();
+      out+=tc.items.map(it=>it.str).join(' ')+'\n';
+    }
+    return out.slice(0,20000);
+  }
+  if(name.endsWith('.xlsx')||name.endsWith('.xls')){
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:'array'});
+    let out='';
+    wb.SheetNames.forEach(sn=>{ out+=`Sheet ${sn}:\n`+XLSX.utils.sheet_to_csv(wb.Sheets[sn])+'\n'; });
+    return out.slice(0,20000);
+  }
   return await file.text().then(t=>t.slice(0,20000));
 }
 async function extractRulesWithGemini(insurer, text){
