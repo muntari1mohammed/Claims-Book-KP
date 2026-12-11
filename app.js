@@ -1,10 +1,9 @@
 // ================= NCHS CLAIMS APP - FULL app.js v28 - COMPLETE =================
 // Dashboard + Claims Register + Insurer Rules + UPLOAD Exclusion List + Gemini Free AI Vet + Staff Accounts + AI Settings
 // Vet format: Claim No | Items | Issues | Recommendation + Amount - NO long comments
-// FIXED: Real Supabase URL = https://eonrqjwyfrsiddkfheea.supabase.co
 
 const SUPABASE_URL = "https://eonrqjwyfrsiddkfheea.supabase.co";
-const SUPABASE_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk"; // Replace with your full sb_publishable_... from Supabase > Settings > API Keys > Publishable key. NEVER use sb_secret_ here.
+const SUPABASE_KEY = "sb_publishable_koBDDDSK9h0_q6YsWvWCwQ_tKUKGBNk";
 
 let supabaseClient = null;
 let currentUser = null;
