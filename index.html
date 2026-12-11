@@ -4,37 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>New Crystal Health Services - Claims Register + AI Vet</title>
-
-<!-- Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- For Upload: Excel + PDF reading -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f3f5f7;color:#1a1a1a}
-  a{color:#1a7a3a}
-
-  /* Topbar */
   .topbar{height:56px;background:#0f2a1a;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:sticky;top:0;z-index:10}
   .topbar b{letter-spacing:.5px}
   .topbar span{opacity:.8;font-size:13px;margin-left:6px}
   .topbar div:last-child{font-size:13px}
-
-  /* Layout */
   .sidebar{width:220px;background:#fff;border-right:1px solid #e5e7eb;position:fixed;top:56px;bottom:0;left:0;padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
   .sidebar button{background:#f3f5f7;border:1px solid #e5e7eb;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:14px}
   .sidebar button:hover{background:#e8f5ec;border-color:#1a7a3a}
   #content{margin-left:220px;padding:18px;max-width:1150px}
-
-  /* Login */
   .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
   .login-card{width:100%;max-width:420px;padding:24px}
   .login-card h1{margin:0 0 4px;font-size:22px}
   .login-card p{margin:0 0 16px}
-
-  /* Cards / Forms */
   .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
   .page-head h1{margin:0 0 4px;font-size:24px}
   .page-head p{margin:0 0 16px}
@@ -54,14 +41,10 @@
   .form-message{margin-top:10px;font-size:13px;min-height:18px}
   .form-card{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
   .form-card h3, .form-card button, .form-card .form-message{grid-column:1 / -1}
-
-  /* Stats */
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
   .stats .card{margin:0;text-align:center}
   .stats b{display:block;font-size:22px;margin-bottom:4px}
   .stats span{font-size:13px;color:#6b7280}
-
-  /* Table - Vet Results: Claim No | Items | Issues | Recommendation */
   .table-wrap{overflow-x:auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px}
   table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
   thead th{background:#0f2a1a;color:#fff;text-align:left;padding:12px 10px;white-space:nowrap}
@@ -72,11 +55,6 @@
   tbody td{padding:11px 10px;border-top:1px solid #eef0f2;vertical-align:top}
   tbody tr:hover{background:#f9fafb}
   tbody small{color:#6b7280}
-
-  /* Upload card highlight */
-  .upload-card{border:2px solid #1a7a3a !important}
-
-  /* Mobile */
   @media (max-width: 820px){
     .sidebar{position:static;width:100%;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #e5e7eb}
     .sidebar button{flex:1 1 140px}
@@ -88,14 +66,7 @@
 </style>
 </head>
 <body>
-
-<!-- App.js will fill this. Do not delete this div. -->
-<main id="content">
-  <div style="padding:40px;text-align:center;color:#6b7280">Loading New Crystal Claims App...</div>
-</main>
-
-<!-- IMPORTANT: ?v=27 forces browser to load latest JS -->
-<script src="app.js?v=27"></script>
-
+<main id="content"><div style="padding:40px;text-align:center;color:#6b7280">Loading New Crystal Claims App...</div></main>
+<script src="app.js?v=28"></script>
 </body>
 </html>
