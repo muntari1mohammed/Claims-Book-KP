@@ -11,15 +11,15 @@
 <style>
 :root{--navy:#111827;--teal:#0d9488;--bg:#f3f4f6;--border:#e5e7eb;--muted:#6b7280;--text:#111827}
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.45}
-.topbar{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 12px 0 222px;position:fixed;top:0;left:0;right:0;z-index:20;overflow:hidden}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+.topbar{height:52px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 12px 0 222px;position:fixed;top:0;left:0;right:0;z-index:20}
 .topbar b{font-size:13px;font-weight:700;white-space:nowrap}
 .top-search{flex:1;min-width:0;max-width:380px}
 .top-search input{width:100%;background:#f3f4f6;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;outline:none}
 .top-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
 .date-pill{background:#f3f4f6;border:1px solid var(--border);border-radius:8px;padding:7px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .new-btn{background:#111827;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;font-size:12.5px;white-space:nowrap}
-.bell{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:#6b7280;flex-shrink:0}
+.bell{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:#6b7280}
 .avatar{width:30px;height:30px;border-radius:999px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
 #who{font-weight:600;font-size:12.5px;white-space:nowrap}
 .pill{background:#eef2ff;color:#111827;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;text-transform:capitalize}
@@ -42,18 +42,18 @@ body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sa
 main{margin-left:210px;padding:72px 16px 16px;max-width:1400px}
 #pageTitle{font-size:20px;margin:0 0 2px;font-weight:800}
 #pageSub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
-.panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px}
-.panel h2{font-size:13.5px;margin:0 0 10px;font-weight:700}
+.panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0 0 10px;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
 .card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:13px 14px}
 .card small{color:var(--muted);font-size:11.5px;font-weight:600}
 .card strong{display:block;font-size:19px;line-height:1.2;margin:4px 0 2px}
 .chart-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:14px}
 .chart-box{height:230px}.chart-box-small{height:230px}
-label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px;color:#374151}
-input,select,textarea{width:100%;padding:9px 11px;border:1px solid #d1d5db;border-radius:8px;font-size:13.5px;background:#fff;outline:none}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px;color:#374151}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;background:#fff;outline:none}
 button{cursor:pointer}
-.primary,.panel form>button{background:#111827;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700;font-size:13px}
+.primary,.panel form>button{background:#111827;color:#fff;border:none;border-radius:8px;padding:11px 16px;font-weight:700;font-size:14px}
 .ghost{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 12px;font-size:13px}
 .btn-teal{background:var(--teal);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:700}
 .edit-btn{background:#fff;border:1px solid #d1d5db;border-radius:999px;padding:5px 10px;font-size:12px}
@@ -65,20 +65,22 @@ thead th{background:#f9fafb;color:#6b7280;text-align:left;padding:9px 10px;font-
 tbody td{padding:10px;border-top:1px solid #f3f4f6;vertical-align:middle}
 .muted{color:var(--muted);font-size:12.5px}.err-box{color:#b91c1c;background:#fee2e2;padding:10px;border-radius:10px;font-size:13px}.success{color:#15803d}.empty{color:var(--muted);text-align:center}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.login-wrap{min-height:80vh;display:flex;align-items:center;justify-content:center;padding:16px}.login-card{width:100%;max-width:400px}
+/* LOGIN - SIMPLE, NO FLEX CENTER, ALWAYS VISIBLE ON PHONE */
+#login{display:block;width:100%}
+.login-wrap{display:block;width:100%;padding:8px 0 0}
+.login-card{width:100%;max-width:420px;margin:0 auto;display:block}
 .form-message{margin-top:10px;font-size:13px}
-/* LOGGED OUT: hide sidebar, full-width topbar + main - MUST WIN on mobile too */
 body.auth-mode .sidebar{display:none!important}
 body.auth-mode .topbar{padding-left:12px!important}
-body.auth-mode main{margin-left:0!important;padding:72px 12px 12px}
+body.auth-mode main{margin-left:0!important;padding:68px 12px 12px}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.chart-grid{grid-template-columns:1fr}.two-col{grid-template-columns:1fr}.date-pill{display:none}.top-search{display:none}}
 @media(max-width:640px){
-  .sidebar{transform:translateX(-100%);transition:transform .2s}
+  .sidebar{transform:translateX(-100%)}
   .topbar{padding-left:12px!important}
-  main{margin-left:0!important;padding:68px 10px 12px}
+  main{margin-left:0!important;padding:64px 10px 10px}
   .grid{grid-template-columns:1fr}
   #who{display:none}
-  .new-btn{padding:7px 10px}
+  .login-card{max-width:100%}
 }
 @media print{.topbar,.sidebar{display:none!important}main{margin:0!important;padding:0;max-width:none}}
 </style>
@@ -121,5 +123,4 @@ body.auth-mode main{margin-left:0!important;padding:72px 12px 12px}
   <div class="side-user"><div class="avatar">M</div><div><b>Claims Book Administrator</b><small>New Crystal Health</small></div><span style="margin-left:auto">⋯</span></div>
 </aside>
 <main id="mainWrap">
-<div id="setup" hidden><div class="panel"><h2>Setup Supabase</h2><form id="setupForm"><label>Supabase URL<input name="url" required></label><label>Publishable Key<input name="key" required></label><button class="primary" type="submit">Connect</button></form></div></div>
-<div id="login"><div class="login-wrap"><div class="panel login-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div class="side-logo-mark" style="background:#111827;color:#fff;width:38px;height:38px;font-size:15px">NC</div><div><h2 style="margin:0;font-size:19px">New Crystal</h2><p class="muted" style="
+<div id="setup" hidden><div class="panel"><h2>Setup Supabase</h2><form id="setupForm"><label>Supabase URL<input name="url" required></label><label>Publishable Key<input name="key" required></label><button class="
