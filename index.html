@@ -3,108 +3,55 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>New Crystal Health Services - Claims Book KP</title>
+<title>New Crystal — Claims Book KP</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-:root{--navy:#0f172a;--teal:#0d9488;--green:#16a34a;--red:#dc2626;--bg:#f1f5f9;--border:#e2e8f0;--muted:#64748b;--text:#0f172a}
-*{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-.topbar{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;padding:0 16px 0 226px;position:fixed;top:0;left:0;right:0;z-index:20}
-.topbar b{font-size:14px;font-weight:700}
-.top-search{flex:1;max-width:400px}
-.top-search input{width:100%;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px}
-.top-right{display:flex;align-items:center;gap:10px;margin-left:auto}
-.new-btn{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:13px}
-.avatar{width:32px;height:32px;border-radius:999px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
-#who{font-weight:600;font-size:13px}
-.pill{background:#eef2ff;color:var(--navy);padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;text-transform:capitalize}
-#logout{background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
-.sidebar{width:210px;background:var(--navy);color:#cbd5e1;position:fixed;top:0;bottom:0;left:0;padding:14px 10px;display:flex;flex-direction:column;z-index:30}
-.side-logo{display:flex;align-items:center;gap:9px;padding:4px 8px 14px;border-bottom:1px solid #1e293b;margin-bottom:10px}
-.side-logo-mark{width:32px;height:32px;border-radius:8px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
-.side-logo b{color:#fff;font-size:14px}
-.side-logo small{color:#64748b;font-size:11px}
-.sidebar .sec{font-size:10px;font-weight:700;color:#64748b;letter-spacing:.8px;margin:14px 8px 6px;text-transform:uppercase}
-.sidebar nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto}
-.sidebar button{background:transparent;border:0;color:#cbd5e1;border-radius:8px;padding:9px 10px;text-align:left;cursor:pointer;font-size:13.5px;display:flex;align-items:center;gap:9px;width:100%}
-.sidebar button .ico{width:18px;text-align:center;color:inherit}
-.sidebar button:hover{background:#1e293b;color:#fff}
-.sidebar button.active{background:#fff;color:var(--navy);font-weight:700}
-.side-user{margin-top:12px;border-top:1px solid #1e293b;padding-top:12px;display:flex;align-items:center;gap:9px;padding-left:8px}
-main{margin-left:210px;padding:72px 20px 20px;max-width:1400px}
-#pageTitle{font-size:22px;margin:0 0 4px;font-weight:800}
-#pageSub{color:var(--muted);font-size:13px;margin:0 0 16px}
-.panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
-.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
-.card small{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px}
-.card strong{display:block;font-size:20px;margin:4px 0}
-.chart-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:16px}
-.chart-box{height:240px}
-label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
-input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
-button{cursor:pointer}
-.primary{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:700}
-.ghost{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:13px}
-.btn-teal{background:var(--teal);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:700}
-.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
-table{width:100%;border-collapse:collapse;font-size:13px;min-width:700px}
-thead th{background:#f8fafc;color:#475569;text-align:left;padding:10px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border);font-weight:700}
-tbody td{padding:10px;border-top:1px solid #f1f5f9}
-.login-wrap{min-height:85vh;display:flex;align-items:center;justify-content:center;padding:16px}
-.login-card{width:100%;max-width:420px}
-.err-box{color:#b91c1c;background:#fee2e2;padding:10px;border-radius:8px;font-size:13px;display:none}
-body.auth-mode .sidebar{display:none}
-body.auth-mode .topbar{padding-left:16px}
-body.auth-mode main{margin-left:0}
-@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.chart-grid{grid-template-columns:1fr}}
-@media(max-width:640px){.sidebar{display:none}.topbar{padding-left:12px}main{margin-left:0;padding:68px 12px 12px}.grid{grid-template-columns:1fr}.top-search{display:none}}
+:root{--ink:#111827;--teal:#0d9488;--bg:#f3f4f6;--card:#fff;--border:#e5e7eb;--muted:#6b7280;--red:#dc2626;--green:#16a34a}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:#111827;font-size:14px;line-height:1.5}
+.topbar{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 14px;position:fixed;top:0;left:0;right:0;z-index:40}
+body.logged-in .topbar{padding-left:224px}
+.topbar b{font-size:14px}.top-search{flex:1;max-width:380px}.top-search input{width:100%;background:#f3f4f6;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+.top-right{margin-left:auto;display:flex;gap:10px;align-items:center}.btn-dark{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}.avatar{width:32px;height:32px;border-radius:999px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+#who{font-weight:600}.pill{background:#eef2ff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;text-transform:capitalize}#logout{background:#fff;border:1px solid var(--border);border-radius:10px;padding:7px 11px;cursor:pointer}
+.sidebar{width:210px;background:var(--ink);color:#9ca3af;position:fixed;top:0;bottom:0;left:0;padding:16px 10px;display:flex;flex-direction:column;z-index:50}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 14px;border-bottom:1px solid #1f2937}.brand-mark{width:34px;height:34px;border-radius:10px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800}.brand b{color:#fff;display:block}.brand small{color:#6b7280;font-size:11px}
+.sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}.sec{font-size:10px;font-weight:700;color:#6b7280;letter-spacing:.9px;text-transform:uppercase;margin:14px 8px 6px}
+.side-btn{background:transparent;border:0;color:#d1d5db;border-radius:10px;padding:9px 10px;font-size:13.5px;display:flex;gap:10px;width:100%;text-align:left;cursor:pointer}.side-btn .ico{width:18px;display:inline-flex;justify-content:center;color:inherit}.side-btn:hover{background:#1f2937;color:#fff}.side-btn.active{background:#fff;color:var(--ink);font-weight:700}
+.side-user{border-top:1px solid #1f2937;padding:12px 8px 0;display:flex;gap:10px;align-items:center}.side-user b{color:#fff;display:block;font-size:12.5px}.side-user small{color:#6b7280;font-size:11px}
+main{padding:76px 16px 16px;max-width:1350px;margin:0 auto}body.logged-in main{margin-left:210px}
+#pageTitle{font-size:22px;font-weight:800;margin:0}#pageSub{color:var(--muted);font-size:13px;margin:4px 0 14px}
+.panel{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px}.panel h2{font-size:14px;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}.kpi{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px}.kpi small{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}.kpi strong{display:block;font-size:21px;margin:6px 0 2px}
+.bar-row{display:flex;align-items:center;gap:10px;margin:8px 0}.bar-label{width:90px;font-size:12px;color:#374151}.bar-track{flex:1;background:#f3f4f6;border-radius:999px;height:10px;overflow:hidden}.bar-fill{height:100%;background:var(--ink);border-radius:999px}.bar-val{width:80px;text-align:right;font-size:12px;font-weight:700}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;background:#fff;outline:none}
+.btn-primary{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}.btn-ghost{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:9px 13px;cursor:pointer}.btn-teal{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px}table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}thead th{background:#f9fafb;color:#6b7280;text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;border-bottom:1px solid var(--border)}tbody td{padding:11px 12px;border-top:1px solid #f3f4f6}
+.muted{color:var(--muted);font-size:12.5px}.err-box{color:#b91c1c;background:#fee2e2;padding:11px;border-radius:10px}.empty{text-align:center;color:var(--muted)}
+.search{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;margin:10px 0}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#login{display:block!important}.login-wrap{max-width:430px;margin:10px auto 0}
+body:not(.logged-in) .sidebar{display:none}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.top-search{display:none}}
+@media(max-width:640px){body.logged-in main{margin-left:0}body.logged-in .topbar{padding-left:12px}.kpis{grid-template-columns:1fr}#who{display:none}main{padding:68px 10px 10px}}
 </style>
 </head>
-<body class="auth-mode">
-<header class="topbar">
-  <div><b id="sidebarLogoText">Dashboard</b></div>
-  <div class="top-search"><input id="globalSearch" placeholder="Search claims, customers..."></div>
-  <div class="top-right"><button class="new-btn" onclick="document.querySelector('[data-view=claims]').click()">+ New Claim</button><div class="avatar">M</div><div><span id="who"></span> <span id="rolePill" class="pill"></span></div><button id="logout" hidden>Log Out</button></div>
-  <img id="companyLogo" style="display:none;max-height:28px;">
-</header>
-<aside class="sidebar">
-  <div class="side-logo"><div class="side-logo-mark">NC</div><div><b>New Crystal</b><small>Claims Book KP</small></div></div>
-  <img id="sidebarLogo" style="display:none;">
-  <nav>
-    <div class="sec">Overview</div>
-    <button data-view="dashboard" class="active"><span class="ico">▦</span> Dashboard</button>
-    <button data-view="claimsSummary"><span class="ico">↗</span> Financial Overview</button>
-    <div class="sec">Records</div>
-    <button data-view="customers"><span class="ico">○</span> Customers</button>
-    <button data-view="branches"><span class="ico">⌂</span> Branches / Units</button>
-    <button data-view="claims"><span class="ico">▭</span> Claims Register</button>
-    <button data-view="collections"><span class="ico">$</span> Collections</button>
-    <button data-view="adjudication"><span class="ico">✓</span> Adjudication</button>
-    <button data-view="import"><span class="ico">↓</span> Import Excel</button>
-    <div class="sec">AI Vet</div>
-    <button data-view="rules"><span class="ico">▤</span> Insurer Rules</button>
-    <button data-view="vet"><span class="ico">◎</span> AI Vet Claim</button>
-    <button data-view="aiSettings"><span class="ico">⚙</span> AI Settings</button>
-    <div class="sec">Reports</div>
-    <button data-view="reports"><span class="ico">▦</span> Receivables</button>
-    <button data-view="statement"><span class="ico">▭</span> Statement</button>
-    <button data-view="ageing"><span class="ico">◷</span> Ageing</button>
-    <button data-view="adjudicationReport"><span class="ico">↘</span> Adjudication Report</button>
-    <button data-view="audit" id="auditNav" hidden><span class="ico">≡</span> Audit Trail</button>
-    <div class="sec">Settings</div>
-    <button data-view="settings"><span class="ico">⚙</span> Company Settings</button>
-    <button data-view="users" id="usersNav" hidden><span class="ico">○</span> Staff</button>
-  </nav>
-  <div class="side-user"><div class="avatar">M</div><div><b id="who2">Administrator</b><small>New Crystal Health</small></div></div>
-</aside>
-<main id="mainWrap">
-<div id="login"><div class="login-wrap"><div class="panel login-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div class="side-logo-mark" style="background:var(--navy);color:#fff;width:40px;height:40px;font-size:16px">NC</div><div><h2 style="margin:0">New Crystal</h2><p class="muted" style="margin:0">Claims Book KP</p></div></div><form id="loginForm"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button class="primary" type="submit" style="width:100%;margin-top:10px">Log In</button><p id="loginError" class="err-box"></p></form></div></div></div>
+<body>
+<header class="topbar"><b id="sidebarLogoText">New Crystal — Claims Book KP</b><div class="top-search"><input id="topSearch" placeholder="Search..."></div><div class="top-right"><button class="btn-dark" onclick="document.querySelector('[data-view=claims]').click()">+ New Claim</button><div class="avatar">M</div><span id="who"></span><span id="rolePill" class="pill"></span><button id="logout" hidden>Log Out</button></div><img id="companyLogo" style="display:none;max-height:28px;"></header>
+<aside class="sidebar"><div class="brand"><div class="brand-mark">NC</div><div><b>New Crystal</b><small>Claims Book KP</small></div></div><img id="sidebarLogo" style="display:none;margin:0 8px 6px;max-height:38px;border-radius:8px;"><nav id="sideNav">
+<div class="sec">Overview</div><button class="side-btn active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button class="side-btn" data-view="claimsSummary"><span class="ico">↗</span>Financial Overview</button><button class="side-btn" data-view="import"><span class="ico">↓</span>Import Excel</button>
+<div class="sec">Records</div><button class="side-btn" data-view="customers"><span class="ico">○</span>Customers</button><button class="side-btn" data-view="branches"><span class="ico">⌂</span>Branches / Units</button><button class="side-btn" data-view="claims"><span class="ico">▭</span>Claims Register</button><button class="side-btn" data-view="collections"><span class="ico">$</span>Collections & Receipts</button><button class="side-btn" data-view="adjudication"><span class="ico">✓</span>Adjudication</button>
+<div class="sec">AI Vet</div><button class="side-btn" data-view="rules"><span class="ico">▤</span>Insurer Rules</button><button class="side-btn" data-view="vet"><span class="ico">◎</span>AI Vet Claim</button><button class="side-btn" data-view="aiSettings"><span class="ico">⚙</span>AI Settings</button>
+<div class="sec">Reports</div><button class="side-btn" data-view="reports"><span class="ico">▦</span>Receivables Report</button><button class="side-btn" data-view="statement"><span class="ico">▭</span>Statement of Account</button><button class="side-btn" data-view="ageing"><span class="ico">◷</span>Ageing Analysis</button><button class="side-btn" data-view="adjudicationReport"><span class="ico">↘</span>Adjudication Report</button><button class="side-btn" data-view="audit" id="auditNav" hidden><span class="ico">≡</span>Audit Trail</button>
+<div class="sec">Settings</div><button class="side-btn" data-view="settings"><span class="ico">⚙</span>Company Settings</button><button class="side-btn" data-view="users" id="usersNav" hidden><span class="ico">○</span>Staff Accounts</button>
+</nav><div class="side-user"><div class="avatar">M</div><div><b>Claims Book Administrator</b><small>New Crystal Health</small></div></div></aside>
+<main><div id="jsError" style="display:none;background:#fee2e2;color:#b91c1c;padding:12px;border-radius:10px;margin-bottom:12px;font-weight:700"></div>
+<div id="setup" hidden><div class="panel"><h2>Setup</h2><form id="setupForm"><label>Supabase URL<input name="url" required></label><label>Key<input name="key" required></label><button class="btn-primary">Connect</button></form></div></div>
+<div id="login"><div class="login-wrap"><div class="panel"><div style="display:flex;gap:12px;align-items:center"><div class="brand-mark" style="background:var(--ink);color:#fff;width:42px;height:42px">NC</div><div><h2 style="margin:0">New Crystal Health Services</h2><p class="muted" style="margin:0">Claims Book KP — Sign in</p></div></div><form id="loginForm"><label>Email<input name="email" type="email" required placeholder="you@newcrystal.com"></label><label>Password<input name="password" type="password" required placeholder="Password"></label><button class="btn-primary" id="loginBtn" style="width:100%;margin-top:14px">Log In</button><p id="loginError" class="err-box" style="display:none"></p><p id="loginStatus" class="muted"></p></form></div></div></div>
 <div id="workspace" hidden><h1 id="pageTitle">Dashboard</h1><p id="pageSub" class="muted"></p><div id="content"></div><div id="receiptArea"></div></div>
 </main>
-<script src="app.js?v=50"></script>
+<script>document.getElementById('topSearch').addEventListener('input',function(){var q=this.value.toLowerCase();var f=document.getElementById('filter');if(f){f.value=q;f.dispatchEvent(new Event('input'));}});</script>
+<script src="app.js?v=51"></script>
+<script>setTimeout(function(){if(!window.__claimsAppLoaded){var e=document.getElementById('jsError');if(e){e.style.display='block';e.textContent='app.js failed to load. Repaste clean app.js v51.';}}},3000);</script>
 </body>
-  </html>
+                                                                                                                                                                                                                  </html>
