@@ -89,7 +89,7 @@ body:not(.logged-in) .sidebar{display:none}
 </main>
 <script>document.querySelectorAll('.sec-btn').forEach(function(b){b.addEventListener('click',function(){b.closest('.group').classList.toggle('closed')})});</script>
 <script>document.getElementById('topSearch').addEventListener('input',function(){var q=this.value.toLowerCase();var f=document.getElementById('filter');if(f){f.value=q;f.dispatchEvent(new Event('input'));}});</script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 <script>setTimeout(function(){if(!window.__claimsAppLoaded){var e=document.getElementById('jsError');if(e){e.style.display='block';e.textContent='app.js failed to load. Repaste clean app.js v53.';}}},3000);</script>
 </body>
 </html>
