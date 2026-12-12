@@ -14,6 +14,15 @@ aside{width:272px;background:var(--navy);color:#fff;padding:22px 16px;position:s
 nav button{display:flex;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:#e2e8f0;padding:11px 10px;border-radius:10px;cursor:pointer;font-size:14px}
 nav button:hover{background:rgba(255,255,255,.08)}
 nav button.active{background:var(--teal);color:#fff;font-weight:700}
+/* FIXED DROPDOWN — this was missing / overridden */
+.sec{font-size:11px;letter-spacing:1.2px;color:#94a3b8;margin:18px 8px 8px;text-transform:uppercase;font-weight:700}
+.group{margin-top:4px}
+.group-links{display:flex;flex-direction:column;gap:2px}
+.group.closed .group-links{display:none}
+nav button.sec-btn{width:100%;display:flex;justify-content:space-between;align-items:center;background:transparent;border:0;color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;padding:14px 8px 6px;margin:0;border-radius:0;cursor:pointer}
+nav button.sec-btn:hover{background:transparent;color:#fff}
+nav button.sec-btn .arr{font-size:12px;transition:.2s}
+.group.closed nav button.sec-btn .arr{transform:rotate(-90deg)}
 .side-foot{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-between;align-items:center}
 .pill{background:var(--teal);padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}
 .logout{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;padding:8px 12px;border-radius:8px;cursor:pointer}
@@ -55,6 +64,11 @@ form button.ghost,.ghost{background:#fff;color:var(--navy);border:1px solid var(
 .success{color:var(--green)}
 .err-box{color:var(--red);font-size:13px;min-height:18px}
 #content .panel form{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+body:not(.logged-in) #login{display:block}
+body.logged-in #login{display:none}
+body.logged-in #workspace{display:block}
+.login-wrap{max-width:430px;margin:10px auto 0}
+body:not(.logged-in) aside{display:none}
 @media(max-width:900px){
 .topbar{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:20}
 .topbar button{background:transparent;border:0;color:#fff;font-size:20px}
