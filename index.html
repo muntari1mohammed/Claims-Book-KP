@@ -17,7 +17,13 @@ body.logged-in .topbar{padding-left:224px}
 #who{font-weight:600}.pill{background:#eef2ff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;text-transform:capitalize}#logout{background:#fff;border:1px solid var(--border);border-radius:10px;padding:7px 11px;cursor:pointer}
 .sidebar{width:210px;background:var(--ink);color:#9ca3af;position:fixed;top:0;bottom:0;left:0;padding:16px 10px;display:flex;flex-direction:column;z-index:50}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px 14px;border-bottom:1px solid #1f2937}.brand-mark{width:34px;height:34px;border-radius:10px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800}.brand b{color:#fff;display:block}.brand small{color:#6b7280;font-size:11px}
-.sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}.sec{font-size:10px;font-weight:700;color:#6b7280;letter-spacing:.9px;text-transform:uppercase;margin:14px 8px 6px} .sec-btn{width:100%;background:transparent;border:0;color:#9ca3af;font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;padding:14px 8px 6px;display:flex;justify-content:space-between;align-items:center;cursor:pointer} .sec-btn:hover{color:#fff}.sec-btn .arr{font-size:12px;transition:.2s}.group.closed .sec-btn .arr{transform:rotate(-90deg)} .group-links{display:flex;flex-direction:column;gap:2px}.group.closed .group-links{display:none}
+.sidebar nav{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.sec{font-size:10px;font-weight:700;color:#6b7280;letter-spacing:.9px;text-transform:uppercase;margin:14px 8px 6px}
+.sec-btn{width:100%;background:transparent;border:0;color:#9ca3af;font-size:10px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;padding:14px 8px 6px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.sec-btn:hover{color:#fff}.sec-btn .arr{font-size:12px;transition:.2s}
+.group.closed .sec-btn .arr{transform:rotate(-90deg)}
+.group-links{display:flex;flex-direction:column;gap:2px}
+.group.closed .group-links{display:none}
 .side-btn{background:transparent;border:0;color:#d1d5db;border-radius:10px;padding:9px 10px;font-size:13.5px;display:flex;gap:10px;width:100%;text-align:left;cursor:pointer}.side-btn .ico{width:18px;display:inline-flex;justify-content:center;color:inherit}.side-btn:hover{background:#1f2937;color:#fff}.side-btn.active{background:#fff;color:var(--ink);font-weight:700}
 .side-user{border-top:1px solid #1f2937;padding:12px 8px 0;display:flex;gap:10px;align-items:center}.side-user b{color:#fff;display:block;font-size:12.5px}.side-user small{color:#6b7280;font-size:11px}
 main{padding:76px 16px 16px;max-width:1350px;margin:0 auto}body.logged-in main{margin-left:210px}
@@ -30,9 +36,10 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}input,selec
 .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px}table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}thead th{background:#f9fafb;color:#6b7280;text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;border-bottom:1px solid var(--border)}tbody td{padding:11px 12px;border-top:1px solid #f3f4f6}
 .muted{color:var(--muted);font-size:12.5px}.err-box{color:#b91c1c;background:#fee2e2;padding:11px;border-radius:10px}.empty{text-align:center;color:var(--muted)}
 .search{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;margin:10px 0}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-#login{display:bbody:not(.logged-in) #login{display:block}
+body:not(.logged-in) #login{display:block}
 body.logged-in #login{display:none}
-body.logged-in #workspace{display:block}lock!important}.login-wrap{max-width:430px;margin:10px auto 0}
+body.logged-in #workspace{display:block}
+.login-wrap{max-width:430px;margin:10px auto 0}
 body:not(.logged-in) .sidebar{display:none}
 @media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.top-search{display:none}}
 @media(max-width:640px){body.logged-in main{margin-left:0}body.logged-in .topbar{padding-left:12px}.kpis{grid-template-columns:1fr}#who{display:none}main{padding:68px 10px 10px}}
@@ -40,19 +47,49 @@ body:not(.logged-in) .sidebar{display:none}
 </head>
 <body>
 <header class="topbar"><b id="sidebarLogoText">New Crystal — Claims Book KP</b><div class="top-search"><input id="topSearch" placeholder="Search..."></div><div class="top-right"><button class="btn-dark" onclick="document.querySelector('[data-view=claims]').click()">+ New Claim</button><div class="avatar">M</div><span id="who"></span><span id="rolePill" class="pill"></span><button id="logout" hidden>Log Out</button></div><img id="companyLogo" style="display:none;max-height:28px;"></header>
-<aside class="sidebar"><div class="brand"><div class="brand-mark">NC</div><div><b>New Crystal</b><small>Claims Book KP</small></div></div><img id="sidebarLogo" style="display:none;margin:0 8px 6px;max-height:38px;border-radius:8px;"><nav id="sideNav"> <div class="sec">Overview</div><button class="side-btn active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button class="side-btn" data-view="claimsSummary"><span class="ico">↗</span>Financial Overview</button><button class="side-btn" data-view="import"><span class="ico">↓</span>Import Excel</button> <div class="group" id="g-records"><button class="sec-btn" type="button">Records <span class="arr">▾</span></button><div class="group-links"><button class="side-btn" data-view="claims"><span class="ico">▭</span>Claims Register</button><button class="side-btn" data-view="collections"><span class="ico">$</span>Collections & Receipts</button><button class="side-btn" data-view="adjudication"><span class="ico">✓</span>Adjudication</button><button class="side-btn" data-view="vet"><span class="ico">◎</span>AI Vet Claim</button></div></div> <div class="group" id="g-reports"><button class="sec-btn" type="button">Reports <span class="arr">▾</span></button><div class="group-links"><button class="side-btn" data-view="reports"><span class="ico">▦</span>Receivables Report</button><button class="side-btn" data-view="statement"><span class="ico">▭</span>Statement of Account</button><button class="side-btn" data-view="ageing"><span class="ico">◷</span>Ageing Analysis</button><button class="side-btn" data-view="adjudicationReport"><span class="ico">↘</span>Adjudication Report</button><button class="side-btn" data-view="audit" id="auditNav" hidden><span class="ico">≡</span>Audit Trail</button></div></div> <div class="group" id="g-settings"><button class="sec-btn" type="button">Settings <span class="arr">▾</span></button><div class="group-links"><button class="side-btn" data-view="settings"><span class="ico">⚙</span>Company Settings</button><button class="side-btn" data-view="aiSettings"><span class="ico">⚙</span>AI Settings</button><button class="side-btn" data-view="users" id="usersNav" hidden><span class="ico">○</span>Staff Accounts</button></div></div> </nav>
-<div class="sec">Overview</div><button class="side-btn active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button class="side-btn" data-view="claimsSummary"><span class="ico">↗</span>Financial Overview</button><button class="side-btn" data-view="import"><span class="ico">↓</span>Import Excel</button>
-<div class="sec">Records</div><button class="side-btn" data-view="claims"><span class="ico">▭</span>Claims Register</button><button class="side-btn" data-view="collections"><span class="ico">$</span>Collections & Receipts</button><button class="side-btn" data-view="adjudication"><span class="ico">✓</span>Adjudication</button><button class="side-btn" data-view="vet"><span class="ico">◎</span>AI Vet Claim</button>
-<div class="sec">Reports</div><button class="side-btn" data-view="reports"><span class="ico">▦</span>Receivables Report</button><button class="side-btn" data-view="statement"><span class="ico">▭</span>Statement of Account</button><button class="side-btn" data-view="ageing"><span class="ico">◷</span>Ageing Analysis</button><button class="side-btn" data-view="adjudicationReport"><span class="ico">↘</span>Adjudication Report</button><button class="side-btn" data-view="audit" id="auditNav" hidden><span class="ico">≡</span>Audit Trail</button>
-<div class="sec">Settings</div><button class="side-btn" data-view="settings"><span class="ico">⚙</span>Company Settings</button><button class="side-btn" data-view="aiSettings"><span class="ico">⚙</span>AI Settings</button><button class="side-btn" data-view="users" id="usersNav" hidden><span class="ico">○</span>Staff Accounts</button>
-</nav><div class="side-user"><div class="avatar">M</div><div><b>Claims Book Administrator</b><small>New Crystal Health</small></div></div></aside>
+<aside class="sidebar"><div class="brand"><div class="brand-mark">NC</div><div><b>New Crystal</b><small>Claims Book KP</small></div></div><img id="sidebarLogo" style="display:none;margin:0 8px 6px;max-height:38px;border-radius:8px;">
+<nav id="sideNav">
+<div class="sec">Overview</div>
+<button class="side-btn active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button>
+<button class="side-btn" data-view="claimsSummary"><span class="ico">↗</span>Financial Overview</button>
+<button class="side-btn" data-view="import"><span class="ico">↓</span>Import Excel</button>
+<div class="group" id="g-records">
+<button class="sec-btn" type="button">Records <span class="arr">▾</span></button>
+<div class="group-links">
+<button class="side-btn" data-view="claims"><span class="ico">▭</span>Claims Register</button>
+<button class="side-btn" data-view="collections"><span class="ico">$</span>Collections & Receipts</button>
+<button class="side-btn" data-view="adjudication"><span class="ico">✓</span>Adjudication</button>
+<button class="side-btn" data-view="vet"><span class="ico">◎</span>AI Vet Claim</button>
+</div>
+</div>
+<div class="group" id="g-reports">
+<button class="sec-btn" type="button">Reports <span class="arr">▾</span></button>
+<div class="group-links">
+<button class="side-btn" data-view="reports"><span class="ico">▦</span>Receivables Report</button>
+<button class="side-btn" data-view="statement"><span class="ico">▭</span>Statement of Account</button>
+<button class="side-btn" data-view="ageing"><span class="ico">◷</span>Ageing Analysis</button>
+<button class="side-btn" data-view="adjudicationReport"><span class="ico">↘</span>Adjudication Report</button>
+<button class="side-btn" data-view="audit" id="auditNav" hidden><span class="ico">≡</span>Audit Trail</button>
+</div>
+</div>
+<div class="group" id="g-settings">
+<button class="sec-btn" type="button">Settings <span class="arr">▾</span></button>
+<div class="group-links">
+<button class="side-btn" data-view="settings"><span class="ico">⚙</span>Company Settings</button>
+<button class="side-btn" data-view="aiSettings"><span class="ico">⚙</span>AI Settings</button>
+<button class="side-btn" data-view="users" id="usersNav" hidden><span class="ico">○</span>Staff Accounts</button>
+</div>
+</div>
+</nav>
+<div class="side-user"><div class="avatar">M</div><div><b>Claims Book Administrator</b><small>New Crystal Health</small></div></div></aside>
 <main><div id="jsError" style="display:none;background:#fee2e2;color:#b91c1c;padding:12px;border-radius:10px;margin-bottom:12px;font-weight:700"></div>
 <div id="setup" hidden><div class="panel"><h2>Setup</h2><form id="setupForm"><label>Supabase URL<input name="url" required></label><label>Key<input name="key" required></label><button class="btn-primary">Connect</button></form></div></div>
 <div id="login"><div class="login-wrap"><div class="panel"><div style="display:flex;gap:12px;align-items:center"><div class="brand-mark" style="background:var(--ink);color:#fff;width:42px;height:42px">NC</div><div><h2 style="margin:0">New Crystal Health Services</h2><p class="muted" style="margin:0">Claims Book KP — Sign in</p></div></div><form id="loginForm"><label>Email<input name="email" type="email" required placeholder="you@newcrystal.com"></label><label>Password<input name="password" type="password" required placeholder="Password"></label><button class="btn-primary" id="loginBtn" style="width:100%;margin-top:14px">Log In</button><p id="loginError" class="err-box" style="display:none"></p><p id="loginStatus" class="muted"></p></form></div></div></div>
 <div id="workspace" hidden><h1 id="pageTitle">Dashboard</h1><p id="pageSub" class="muted"></p><div id="content"></div><div id="receiptArea"></div></div>
 </main>
-<script>document.querySelectorAll('.sec-btn').forEach(function(b){b.addEventListener('click',function(){b.closest('.group').classList.toggle('closed')})});</script><script>document.getElementById('topSearch').addEventListener('input',function(){var q=this.value.toLowerCase();var f=document.getElementById('filter');if(f){f.value=q;f.dispatchEvent(new Event('input'));}});</script>
-<script src="app.js?v=51"></script>
-<script>setTimeout(function(){if(!window.__claimsAppLoaded){var e=document.getElementById('jsError');if(e){e.style.display='block';e.textContent='app.js failed to load. Repaste clean app.js v51.';}}},3000);</script>
+<script>document.querySelectorAll('.sec-btn').forEach(function(b){b.addEventListener('click',function(){b.closest('.group').classList.toggle('closed')})});</script>
+<script>document.getElementById('topSearch').addEventListener('input',function(){var q=this.value.toLowerCase();var f=document.getElementById('filter');if(f){f.value=q;f.dispatchEvent(new Event('input'));}});</script>
+<script src="app.js?v=53"></script>
+<script>setTimeout(function(){if(!window.__claimsAppLoaded){var e=document.getElementById('jsError');if(e){e.style.display='block';e.textContent='app.js failed to load. Repaste clean app.js v53.';}}},3000);</script>
 </body>
-                                                                                                                                                                                                                  </html>
+</html>
